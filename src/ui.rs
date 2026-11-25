@@ -1,0 +1,433 @@
+use ratatui::Frame;
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use ratatui::style::Style;
+
+use crate::state::App;
+use crate::theme;
+
+pub fn render(frame: &mut Frame, app: &App) {
+    let area = frame.area();
+    let hint = show_hint(app, area);
+    let picture = if hint {
+        Rect {
+            height: area.height - 1,
+            ..area
+        }
+    } else {
+        area
+    };
+    app.screen().paint(frame.buffer_mut(), picture, app.tick());
+    if hint {
+        paint_hint(frame.buffer_mut(), area, app);
+    }
+}
+
+fn show_hint(app: &App, area: Rect) -> bool {
+    app.hint() && area.height >= 12 && area.width >= 24
+}
+
+fn paint_hint(buf: &mut Buffer, area: Rect, app: &App) {
+    let y = area.y + area.height - 1;
+    let end = area.x + area.width;
+    for x in area.x..end {
+        buf[(x, y)].reset();
+    }
+    let style = Style {
+        fg: Some(theme::pal().ghost),
+        ..Style::default()
+    };
+    let left = app.screen().name();
+    let right = if app.playing() {
+        "space pause  ·  ← →  ·  q quit"
+    } else {
+        "paused  ·  ← →  ·  q quit"
+    };
+    put(buf, area.x, end, y, left, style);
+    let right_len = u16::try_from(right.chars().count()).unwrap_or(u16::MAX);
+    let left_len = u16::try_from(left.chars().count()).unwrap_or(0);
+    if left_len.saturating_add(2).saturating_add(right_len) <= area.width {
+        put(buf, end - right_len, end, y, right, style);
+    }
+}
+
+fn put(buf: &mut Buffer, mut x: u16, end: u16, y: u16, text: &str, style: Style) {
+    for ch in text.chars() {
+        if x >= end {
+            break;
+        }
+        buf[(x, y)].set_style(style).set_char(ch);
+        x = x.saturating_add(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+    use ratatui::style::Color;
+
+    use crate::Screen;
+    use crate::keys::Action;
+    use crate::state::App;
+    use crate::theme::{self, Palette};
+
+    fn draw(app: &App, width: u16, height: u16) -> Terminal<TestBackend> {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal");
+        terminal.draw(|frame| render(frame, app)).expect("draw");
+        terminal
+    }
+
+    fn cell(terminal: &Terminal<TestBackend>, x: u16, y: u16) -> &ratatui::buffer::Cell {
+        terminal.backend().buffer().cell((x, y)).expect("cell")
+    }
+
+    fn is_hot(color: Color) -> bool {
+        match color {
+            Color::Rgb(r, g, b) => r > 220 && g > 140 && b > 100,
+            _ => false,
+        }
+    }
+
+    fn is_red(color: Color) -> bool {
+        match color {
+            Color::Rgb(r, g, b) => r > 80 && r > g.saturating_mul(2) && r > b.saturating_mul(2),
+            _ => false,
+        }
+    }
+
+    fn cell_hot(cell: &ratatui::buffer::Cell) -> bool {
+        is_hot(cell.fg) || is_hot(cell.bg)
+    }
+
+    fn cell_red(cell: &ratatui::buffer::Cell) -> bool {
+        is_red(cell.fg) || is_red(cell.bg)
+    }
+
+    #[derive(Clone, Debug)]
+    struct Eye {
+        x: f32,
+        y: f32,
+        bottom: u16,
+    }
+
+    fn eyes(terminal: &Terminal<TestBackend>) -> Vec<Eye> {
+        let area = terminal.backend().buffer().area();
+        let mut seen = vec![false; usize::from(area.width) * usize::from(area.height)];
+        let mut found = Vec::new();
+        for y in 0..area.height {
+            for x in 0..area.width {
+                let index = usize::from(y) * usize::from(area.width) + usize::from(x);
+                if seen[index] || !cell_hot(cell(terminal, x, y)) {
+                    continue;
+                }
+                let mut stack = vec![(x, y)];
+                seen[index] = true;
+                let mut members = Vec::new();
+                while let Some((cx, cy)) = stack.pop() {
+                    members.push((cx, cy));
+                    for dy in -1..=1 {
+                        for dx in -1..=1 {
+                            if dx == 0 && dy == 0 {
+                                continue;
+                            }
+                            let nx = i32::from(cx) + dx;
+                            let ny = i32::from(cy) + dy;
+                            if nx < 0
+                                || ny < 0
+                                || nx >= i32::from(area.width)
+                                || ny >= i32::from(area.height)
+                            {
+                                continue;
+                            }
+                            let nx = u16::try_from(nx).expect("non-negative");
+                            let ny = u16::try_from(ny).expect("non-negative");
+                            let next = usize::from(ny) * usize::from(area.width) + usize::from(nx);
+                            if seen[next] || !cell_hot(cell(terminal, nx, ny)) {
+                                continue;
+                            }
+                            seen[next] = true;
+                            stack.push((nx, ny));
+                        }
+                    }
+                }
+                let count = members.len() as f32;
+                let ex = members.iter().map(|(px, _)| f32::from(*px)).sum::<f32>() / count;
+                let ey = members.iter().map(|(_, py)| f32::from(*py)).sum::<f32>() / count;
+                let bottom = members.iter().map(|(_, py)| *py).max().expect("cluster");
+                found.push(Eye {
+                    x: ex,
+                    y: ey,
+                    bottom,
+                });
+            }
+        }
+        found.sort_by(|left, right| left.y.total_cmp(&right.y).then(left.x.total_cmp(&right.x)));
+        found
+    }
+
+    fn forehead_above(eyes: &[Eye]) {
+        assert_eq!(eyes.len(), 3, "centroids: {eyes:?}");
+        let top = &eyes[0];
+        let mut lower = [eyes[1].clone(), eyes[2].clone()];
+        lower.sort_by(|left, right| left.x.total_cmp(&right.x));
+        assert!(
+            top.y + 2.0 < lower[0].y && top.y + 2.0 < lower[1].y,
+            "the third eye sits on the forehead: {eyes:?}"
+        );
+        assert!(
+            lower[0].x + 3.0 < top.x && top.x + 3.0 < lower[1].x,
+            "the forehead eye is between the sockets: {eyes:?}"
+        );
+        assert!(
+            (lower[0].y - lower[1].y).abs() < 6.0,
+            "the sockets sit on one line: {eyes:?}"
+        );
+    }
+
+    fn red_cells(terminal: &Terminal<TestBackend>) -> usize {
+        let area = terminal.backend().buffer().area();
+        let mut count = 0;
+        for y in 0..area.height {
+            for x in 0..area.width {
+                if cell_red(cell(terminal, x, y)) {
+                    count += 1;
+                }
+            }
+        }
+        count
+    }
+
+    fn drip_reach(terminal: &Terminal<TestBackend>, eye: &Eye) -> u16 {
+        let area = terminal.backend().buffer().area();
+        let col = eye.x.round() as u16;
+        let mut last = eye.bottom;
+        let mut seen = false;
+        for y in (eye.bottom + 1)..area.height.saturating_sub(1) {
+            let near = (col.saturating_sub(1)..=col.saturating_add(1)).any(|x| {
+                x < area.width && cell_red(cell(terminal, x, y)) && !cell_hot(cell(terminal, x, y))
+            });
+            if near {
+                seen = true;
+                last = y;
+            } else if seen && y > last.saturating_add(2) {
+                break;
+            }
+        }
+        last.saturating_sub(eye.bottom)
+    }
+
+    fn row_text(terminal: &Terminal<TestBackend>, y: u16) -> String {
+        let width = terminal.backend().buffer().area().width;
+        (0..width).map(|x| cell(terminal, x, y).symbol()).collect()
+    }
+
+    #[test]
+    fn the_skull_has_three_eyes_and_the_forehead_drip_falls_farthest() {
+        for (width, height) in [(80, 24), (120, 40), (200, 60)] {
+            let app = App::new(Screen::Skull);
+            let terminal = draw(&app, width, height);
+            let eyes = eyes(&terminal);
+            forehead_above(&eyes);
+            let reaches: Vec<u16> = eyes.iter().map(|eye| drip_reach(&terminal, eye)).collect();
+            assert!(
+                reaches.iter().all(|reach| *reach >= 3),
+                "{width}x{height} drips {reaches:?} eyes {eyes:?}"
+            );
+            assert!(
+                reaches[0] >= reaches[1] && reaches[0] >= reaches[2],
+                "{width}x{height} forehead drip {reaches:?}"
+            );
+            let columns: Vec<i32> = eyes.iter().map(|eye| eye.x.round() as i32).collect();
+            assert!(
+                columns[1].abs_diff(columns[2]) >= 4,
+                "{width}x{height} sockets share a drip: {columns:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_cranium_is_scanlined_and_the_margin_stays_clear() {
+        let app = App::new(Screen::Skull);
+        let terminal = draw(&app, 100, 40);
+        let area = terminal.backend().buffer().area();
+        let corner = cell(&terminal, 0, 0);
+        assert_eq!(
+            (corner.symbol(), corner.fg, corner.bg),
+            (" ", Color::Reset, Color::Reset)
+        );
+        let opposite = cell(&terminal, area.width - 1, 0);
+        assert_eq!((opposite.symbol(), opposite.bg), (" ", Color::Reset));
+
+        let mut striped = 0;
+        for y in 0..area.height {
+            for x in 0..area.width {
+                let cell = cell(&terminal, x, y);
+                if matches!(cell.symbol(), "▀" | "▄") && cell.bg == Color::Reset && is_red(cell.fg)
+                {
+                    striped += 1;
+                }
+            }
+        }
+        assert!(
+            striped > 20,
+            "scanline gaps showed up as {striped} half-blocks"
+        );
+    }
+
+    #[test]
+    fn motion_keeps_the_three_eyes() {
+        let calm = draw(&App::new(Screen::Skull), 80, 24);
+        let calm_red = red_cells(&calm);
+        assert!(calm_red > 40, "the skull body is {calm_red} cells");
+        forehead_above(&eyes(&calm));
+        let mut moved = false;
+        for step in 1..48 {
+            let mut app = App::new(Screen::Skull);
+            for _ in 0..step {
+                app.advance();
+            }
+            let frame = draw(&app, 80, 24);
+            forehead_above(&eyes(&frame));
+            let torn = red_cells(&frame);
+            assert!(
+                torn * 2 > calm_red,
+                "tick {step} dropped the body to {torn} from {calm_red}"
+            );
+            if (0..calm.backend().buffer().area().height).any(|y| {
+                (0..calm.backend().buffer().area().width).any(|x| {
+                    let before = cell(&calm, x, y);
+                    let after = cell(&frame, x, y);
+                    before.symbol() != after.symbol()
+                        || before.fg != after.fg
+                        || before.bg != after.bg
+                })
+            }) {
+                moved = true;
+            }
+        }
+        assert!(moved, "48 frames were identical");
+    }
+
+    #[test]
+    fn the_skull_stays_red_when_the_theme_is_blue() {
+        theme::set(Palette {
+            text: Color::Rgb(0, 0, 255),
+            ghost: Color::Rgb(0, 0, 180),
+        });
+        let terminal = draw(&App::new(Screen::Skull), 80, 24);
+        assert!(red_cells(&terminal) > 40, "theme blue replaced the skull");
+        let eyes = eyes(&terminal);
+        forehead_above(&eyes);
+        for eye in &eyes {
+            let sample = cell(&terminal, eye.x.round() as u16, eye.y.round() as u16);
+            assert!(cell_hot(sample), "eye core picked up the theme: {sample:?}");
+        }
+    }
+
+    #[test]
+    fn the_hint_sits_on_the_bottom_row_without_a_background() {
+        let mut app = App::new(Screen::Skull);
+        let terminal = draw(&app, 80, 24);
+        let bottom = row_text(&terminal, 23);
+        assert!(bottom.contains("skull"), "{bottom}");
+        assert!(bottom.contains('q'), "{bottom}");
+        assert!(bottom.contains("pause"), "{bottom}");
+        for x in 0..80 {
+            assert_eq!(
+                cell(&terminal, x, 23).bg,
+                Color::Reset,
+                "hint cell {x} paints a background"
+            );
+        }
+        assert!(app.apply(Action::TogglePause));
+        let paused = draw(&app, 80, 24);
+        let bottom = row_text(&paused, 23);
+        assert!(bottom.contains("paused"), "{bottom}");
+        assert!(!bottom.contains("space pause"), "{bottom}");
+
+        let mut hidden = App::new(Screen::Skull);
+        assert!(hidden.apply(Action::ToggleHint));
+        let bare = draw(&hidden, 80, 24);
+        assert!(!row_text(&bare, 23).contains("quit"), "the hint stayed up");
+
+        let short = draw(&App::new(Screen::Skull), 40, 8);
+        assert!(
+            !row_text(&short, 7).contains("quit"),
+            "a short screen gave itself to the hint"
+        );
+        assert!(red_cells(&short) > 10, "a short screen lost the skull");
+    }
+
+    #[test]
+    #[ignore = "writes frames for tools/look.py"]
+    fn look_frames() {
+        let dir = std::env::var("FLUFF_LOOK").unwrap_or_else(|_| "/tmp/fluff-look".to_string());
+        std::fs::create_dir_all(&dir).expect("look dir");
+        for (name, tick, width, height) in [
+            ("wide-0", 0, 160, 50),
+            ("wide-7", 7, 160, 50),
+            ("wide-16", 16, 160, 50),
+            ("wide-40", 40, 160, 50),
+            ("term-0", 0, 80, 24),
+        ] {
+            let mut app = App::new(Screen::Skull);
+            for _ in 0..tick {
+                app.advance();
+            }
+            let terminal = draw(&app, width, height);
+            let path = format!("{dir}/{name}.json");
+            std::fs::write(&path, dump(terminal.backend().buffer())).expect("write frame");
+        }
+    }
+
+    fn dump(buf: &ratatui::buffer::Buffer) -> String {
+        let area = buf.area();
+        let mut out = format!(
+            "{{\"width\":{},\"height\":{},\"cells\":[",
+            area.width, area.height
+        );
+        let mut first = true;
+        for y in 0..area.height {
+            for x in 0..area.width {
+                let cell = buf.cell((x, y)).expect("cell");
+                if cell.symbol() == " " && cell.fg == Color::Reset && cell.bg == Color::Reset {
+                    continue;
+                }
+                if !first {
+                    out.push(',');
+                }
+                first = false;
+                out.push_str(&format!(
+                    "{{\"x\":{x},\"y\":{y},\"s\":{},\"fg\":{},\"bg\":{}}}",
+                    json_str(cell.symbol()),
+                    json_color(cell.fg),
+                    json_color(cell.bg),
+                ));
+            }
+        }
+        out.push_str("]}");
+        out
+    }
+
+    fn json_str(text: &str) -> String {
+        let mut out = String::from("\"");
+        for ch in text.chars() {
+            match ch {
+                '\\' => out.push_str("\\\\"),
+                '"' => out.push_str("\\\""),
+                other => out.push(other),
+            }
+        }
+        out.push('"');
+        out
+    }
+
+    fn json_color(color: Color) -> String {
+        match color {
+            Color::Rgb(r, g, b) => format!("[{r},{g},{b}]"),
+            _ => "null".to_string(),
+        }
+    }
+}

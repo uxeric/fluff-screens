@@ -1,0 +1,142 @@
+use std::io::{self, IsTerminal, stdout};
+use std::process::ExitCode;
+use std::time::Duration;
+
+use ratatui::Terminal;
+use ratatui::backend::CrosstermBackend;
+use ratatui::crossterm::cursor::{Hide, Show};
+use ratatui::crossterm::event::{
+    self, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+};
+use ratatui::crossterm::execute;
+use ratatui::crossterm::terminal::{
+    EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
+    supports_keyboard_enhancement,
+};
+
+use fluff_screens::cli::{self, Command};
+use fluff_screens::keys;
+use fluff_screens::state::App;
+use fluff_screens::theme;
+use fluff_screens::ui;
+
+fn main() -> ExitCode {
+    match cli::parse(&std::env::args().skip(1).collect::<Vec<_>>()) {
+        Ok(Command::Help) => {
+            println!("{}", cli::HELP);
+            ExitCode::SUCCESS
+        }
+        Ok(Command::Version) => {
+            println!("fluff {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        Ok(Command::List) => {
+            print!("{}", cli::list());
+            ExitCode::SUCCESS
+        }
+        Ok(Command::Launch(screen)) => {
+            if !stdout().is_terminal() {
+                eprintln!("fluff: not a terminal");
+                return ExitCode::from(1);
+            }
+            match launch(screen) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(err) => {
+                    eprintln!("fluff: {err}");
+                    ExitCode::from(1)
+                }
+            }
+        }
+        Err(message) => {
+            eprintln!("fluff: {message}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn launch(screen: fluff_screens::Screen) -> io::Result<()> {
+    theme::set(theme::load_omarchy());
+    let mut app = App::new(screen);
+    let mut terminal = Terminal::new(CrosstermBackend::new(stdout()))?;
+    let session = Session::enter()?;
+    let result = event_loop(&mut terminal, &mut app);
+    drop(session);
+    result
+}
+
+/// Restores the terminal on every exit path, including a panic in the loop.
+struct Session {
+    raw: bool,
+    enhanced: bool,
+}
+
+impl Session {
+    fn enter() -> io::Result<Self> {
+        execute!(stdout(), EnterAlternateScreen, Hide)?;
+        if let Err(err) = enable_raw_mode() {
+            let _ = execute!(stdout(), Show, LeaveAlternateScreen);
+            return Err(err);
+        }
+        let mut session = Self {
+            raw: true,
+            enhanced: false,
+        };
+        // Kitty's protocol reports modifiers the classic encoding collapses. An unanswered query
+        // blocks for about two seconds, so this runs only after the alternate screen is up.
+        let enhanced = std::env::var_os("FLUFF_LEGACY_KEYS").is_none()
+            && supports_keyboard_enhancement().unwrap_or(false);
+        if enhanced {
+            execute!(
+                stdout(),
+                PushKeyboardEnhancementFlags(
+                    KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+                        | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
+                        | KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS
+                        | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
+                )
+            )?;
+            session.enhanced = true;
+        }
+        Ok(session)
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        if self.enhanced {
+            let _ = execute!(stdout(), PopKeyboardEnhancementFlags);
+        }
+        if self.raw {
+            let _ = disable_raw_mode();
+        }
+        let _ = execute!(stdout(), Show, LeaveAlternateScreen);
+    }
+}
+
+fn event_loop(
+    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    app: &mut App,
+) -> io::Result<()> {
+    loop {
+        terminal.draw(|frame| ui::render(frame, app))?;
+        // A playing scene polls. Pause blocks on read so a still screen costs no CPU.
+        let event = if app.playing() {
+            if !event::poll(Duration::from_millis(16))? {
+                app.advance();
+                continue;
+            }
+            event::read()?
+        } else {
+            event::read()?
+        };
+        if let Some(action) = keys::on_event(event)
+            && !app.apply(action)
+        {
+            break;
+        }
+        if app.playing() {
+            app.advance();
+        }
+    }
+    Ok(())
+}
