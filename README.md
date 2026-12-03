@@ -23,10 +23,10 @@ The project is `fluff-screens`, the command is `fluff`. Type it, lean back, don'
 + [ ok ] glitch beams
 + [ ok ] a jump scare, every minute or so
 + [ ok ] it laughs about it afterwards
++ [ ok ] a cab fleet's maintenance terminal that never stops logging
 + [ ok ] shuffles scenes, a new one every 45 seconds
 + [ ok ] paused, it uses no CPU
 + [ ok ] leaves your terminal background alone
-- [ -- ] more than one scene (yet)
 ```
 
 `fluff` plays full-screen scenes in your terminal, drawn with half-block pixels, built for [Omarchy](https://omarchy.org) and happy in any terminal with true colour. It plays them in random order and moves on every 45 seconds. Empty pixels stay unpainted, so your terminal's own background shows through.
@@ -49,7 +49,7 @@ curl -fsSL https://raw.githubusercontent.com/uxeric/fluff-screens/HEAD/install.s
 
 ```sh
 fluff              # every scene in random order, a new one every 45 seconds
-fluff skull        # one scene, and it stays
+fluff fleet        # one scene, and it stays
 fluff --list       # the scene names
 fluff --help       # all of the above, plus the keys
 fluff --version    # what you have installed
@@ -81,13 +81,24 @@ Then it laughs: the eyes squeeze shut into arches, the head bobs and the jaw dro
 
 </details>
 
+<details>
+<summary><b>fleet</b></summary>
+
+The maintenance terminal of a robot-cab fleet, in cyan glass. A light title bar runs the full width of the top row. Under it sit two log panels that never stop scrolling, a ghosted logo, a procedure bar and a block of braille dots.
+
+It comes up like an old monitor warming: a hairline across the middle opens to the edges, the title bar wipes in, and each frame traces itself before the logs type in.
+
+Then the procedure loops, about 20 seconds a turn. Analysis sweeps a scanning beam across the empty block, calculation fills it with dots, and transfer lifts it away row by row. Then everything else dims and a slab unfolds from a hairline to say the transfer is done. Along the way, rows tear sideways for a moment and an interference band rolls down the glass.
+
+</details>
+
 <img src="assets/readme/divider.svg" width="100%" alt="">
 
 ## FAQ
 
 > [!NOTE]
-> **Why is there only one scene?**<br>
-> Because the skull came first. A scene is one module in `src/screens/` and one line in `Screen::ALL`, and the shuffle picks it up from there.
+> **How do I add a scene?**<br>
+> A scene is one module in `src/screens/` and one line in `Screen::ALL`, and the shuffle picks it up from there. Each scene gets two clocks: ticks since launch, and ticks since it came up, for entrances.
 
 > [!WARNING]
 > **The skull got me.**<br>
@@ -135,7 +146,7 @@ FLUFF_LOOK=/tmp/fluff-look cargo test --lib look_frames -- --ignored
 python3 tools/look.py /tmp/fluff-look
 ```
 
-`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, and `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row. The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. `examples/skull.mp4` is the reference the skull was drawn from.
+`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row, and `FLUFF_LOOK_SCREEN=fleet` picks the scene (default skull). The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. In fleet, the power-on runs to tick 150, then analysis to 450, calculation to 990, transfer to 1230, and the slab to 1380, when the procedure starts over. `examples/skull.mp4` is the reference the skull was drawn from.
 
 To rebuild the hero image:
 

@@ -17,7 +17,8 @@ pub fn render(frame: &mut Frame, app: &App) {
     } else {
         area
     };
-    app.screen().paint(frame.buffer_mut(), picture, app.tick());
+    app.screen()
+        .paint(frame.buffer_mut(), picture, app.tick(), app.age());
     if hint {
         paint_hint(frame.buffer_mut(), area, app);
     }
@@ -370,6 +371,94 @@ mod tests {
         assert!(red_cells(&short) > 10, "a short screen lost the skull");
     }
 
+    fn aged(screen: Screen, age: u64) -> App {
+        let mut app = App::new(screen);
+        for _ in 0..age {
+            app.advance();
+        }
+        app
+    }
+
+    fn screen_text(terminal: &Terminal<TestBackend>) -> String {
+        let height = terminal.backend().buffer().area().height;
+        (0..height)
+            .map(|y| row_text(terminal, y))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[test]
+    fn the_fleet_title_bar_spans_the_whole_top_row() {
+        for (width, height) in [(80, 24), (120, 40), (200, 60)] {
+            let terminal = draw(&aged(Screen::Fleet, 400), width, height);
+            for x in 0..width {
+                assert_ne!(
+                    cell(&terminal, x, 0).bg,
+                    Color::Reset,
+                    "{width}x{height}: column {x} of the title bar is bare"
+                );
+            }
+            assert!(row_text(&terminal, 0).contains("KESTREL"));
+        }
+    }
+
+    #[test]
+    fn the_fleet_logs_keep_scrolling() {
+        let before = draw(&aged(Screen::Fleet, 400), 120, 40);
+        let after = draw(&aged(Screen::Fleet, 440), 120, 40);
+        let text = screen_text(&before);
+        assert!(
+            text.contains("TIME LOGS") && text.contains("NAVIGATION"),
+            "{text}"
+        );
+        let times = text.matches(':').count();
+        assert!(times > 40, "only {times} log times on screen");
+        let rows = |terminal: &Terminal<TestBackend>| -> Vec<String> {
+            (3..36).map(|y| row_text(terminal, y)).collect()
+        };
+        assert_ne!(rows(&before), rows(&after), "the logs stood still");
+    }
+
+    #[test]
+    fn the_fleet_powers_on_then_runs_its_procedure_to_a_transfer() {
+        let lit = |terminal: &Terminal<TestBackend>| {
+            let area = terminal.backend().buffer().area();
+            (0..area.height - 1)
+                .flat_map(|y| (0..area.width).map(move |x| (x, y)))
+                .filter(|(x, y)| {
+                    let cell = cell(terminal, *x, *y);
+                    cell.symbol() != " " || cell.bg != Color::Reset
+                })
+                .count()
+        };
+        let dark = draw(&aged(Screen::Fleet, 0), 120, 40);
+        let running = draw(&aged(Screen::Fleet, 750), 120, 40);
+        assert!(
+            lit(&dark) <= 120,
+            "the first frame lit {} cells",
+            lit(&dark)
+        );
+        assert!(lit(&running) > 120 * 40 / 4, "the terminal never built");
+        assert!(screen_text(&running).contains("CALCULATION"));
+        assert!(!screen_text(&running).contains("TRANSFER COMPLETE"));
+        let done = draw(&aged(Screen::Fleet, 1290), 120, 40);
+        assert!(screen_text(&done).contains("TRANSFER COMPLETE"));
+    }
+
+    #[test]
+    fn every_scene_draws_at_any_size() {
+        let ages = [0, 5, 40, 160, 600, 1000, 1290, 3170];
+        for screen in Screen::ALL {
+            for app in ages.iter().map(|age| aged(screen, *age)) {
+                for width in [1, 2, 5, 9, 13, 20, 33, 47, 61, 75, 99] {
+                    for height in [1, 2, 3, 5, 8, 11, 14, 17, 23, 31] {
+                        draw(&app, width, height);
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     #[ignore = "writes frames for tools/look.py"]
     fn look_frames() {
@@ -402,8 +491,13 @@ mod tests {
         } else {
             picked
         };
+        // FLUFF_LOOK_SCREEN=fleet picks the scene (default skull).
+        let screen = std::env::var("FLUFF_LOOK_SCREEN")
+            .ok()
+            .and_then(|name| Screen::parse(&name))
+            .unwrap_or(Screen::Skull);
         for (name, tick, width, height) in frames {
-            let mut app = App::new(Screen::Skull);
+            let mut app = App::new(screen);
             if size.is_some() {
                 assert!(app.apply(Action::ToggleHint));
             }

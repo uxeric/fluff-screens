@@ -10,6 +10,8 @@ pub const SHUFFLE_SECONDS: u64 = 45;
 pub struct App {
     screen: Screen,
     tick: u64,
+    /// Ticks since the current scene came up, so a scene can play its entrance.
+    age: u64,
     playing: bool,
     hint: bool,
     shuffle: Option<Shuffle>,
@@ -53,6 +55,7 @@ impl App {
         Self {
             screen,
             tick: 0,
+            age: 0,
             playing: true,
             hint: true,
             shuffle: None,
@@ -84,6 +87,12 @@ impl App {
         self.tick
     }
 
+    /// Ticks since the current scene came up. Pause holds it too.
+    #[must_use]
+    pub fn age(&self) -> u64 {
+        self.age
+    }
+
     #[must_use]
     pub fn playing(&self) -> bool {
         self.playing
@@ -105,12 +114,17 @@ impl App {
             return;
         }
         self.tick = self.tick.wrapping_add(1);
+        self.age = self.age.wrapping_add(1);
         let tick = self.tick;
         if let Some(shuffle) = &mut self.shuffle
             && tick.wrapping_sub(shuffle.since) >= SHUFFLE_SECONDS * TICKS_PER_SECOND
         {
             shuffle.since = tick;
-            self.screen = shuffle.pick(Some(self.screen));
+            let next = shuffle.pick(Some(self.screen));
+            if next != self.screen {
+                self.screen = next;
+                self.age = 0;
+            }
         }
     }
 
@@ -140,8 +154,10 @@ impl App {
         }
     }
 
-    /// A scene picked by hand gets its full turn before shuffle moves on.
+    /// A scene picked by hand starts from its entrance and gets its full turn
+    /// before shuffle moves on.
     fn restart_shuffle(&mut self) {
+        self.age = 0;
         if let Some(shuffle) = &mut self.shuffle {
             shuffle.since = self.tick;
         }
@@ -205,6 +221,31 @@ mod tests {
             assert_eq!(changes, 3, "a new scene every {turn} ticks");
         } else {
             assert_eq!(changes, 0, "one scene has nowhere to go");
+        }
+    }
+
+    #[test]
+    fn a_new_scene_starts_its_own_clock() {
+        let mut app = App::new(Screen::ALL[0]);
+        for _ in 0..90 {
+            app.advance();
+        }
+        assert_eq!((app.tick(), app.age()), (90, 90));
+        assert!(app.apply(Action::Next));
+        assert_eq!((app.tick(), app.age()), (90, 0));
+        app.advance();
+        assert_eq!(app.age(), 1);
+
+        let turn = SHUFFLE_SECONDS * TICKS_PER_SECOND;
+        let mut shuffled = App::shuffled(5);
+        let first = shuffled.screen();
+        for _ in 0..turn {
+            shuffled.advance();
+        }
+        if shuffled.screen() == first {
+            assert_eq!(shuffled.age(), turn, "the same scene keeps its clock");
+        } else {
+            assert_eq!(shuffled.age(), 0, "the shuffle restarts the clock");
         }
     }
 

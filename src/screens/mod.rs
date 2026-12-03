@@ -1,3 +1,4 @@
+mod fleet;
 mod skull;
 
 use ratatui::buffer::Buffer;
@@ -7,14 +8,16 @@ use ratatui::layout::Rect;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Skull,
+    Fleet,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 1] = [Screen::Skull];
+    pub const ALL: [Screen; 2] = [Screen::Skull, Screen::Fleet];
 
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "skull" => Some(Self::Skull),
+            "fleet" => Some(Self::Fleet),
             _ => None,
         }
     }
@@ -23,6 +26,7 @@ impl Screen {
     pub fn name(self) -> &'static str {
         match self {
             Self::Skull => "skull",
+            Self::Fleet => "fleet",
         }
     }
 
@@ -45,12 +49,15 @@ impl Screen {
     fn index(self) -> usize {
         match self {
             Self::Skull => 0,
+            Self::Fleet => 1,
         }
     }
 
-    pub(crate) fn paint(self, buf: &mut Buffer, area: Rect, tick: u64) {
+    /// `tick` counts from launch; `age` from when this scene came up.
+    pub(crate) fn paint(self, buf: &mut Buffer, area: Rect, tick: u64, age: u64) {
         match self {
             Self::Skull => skull::paint(buf, area, tick),
+            Self::Fleet => fleet::paint(buf, area, age),
         }
     }
 }
