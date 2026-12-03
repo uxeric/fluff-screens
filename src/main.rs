@@ -1,6 +1,6 @@
 use std::io::{self, IsTerminal, stdout};
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
@@ -34,12 +34,16 @@ fn main() -> ExitCode {
             print!("{}", cli::list());
             ExitCode::SUCCESS
         }
-        Ok(Command::Launch(screen)) => {
+        Ok(command @ (Command::Shuffle | Command::Launch(_))) => {
             if !stdout().is_terminal() {
                 eprintln!("fluff: not a terminal");
                 return ExitCode::from(1);
             }
-            match launch(screen) {
+            let app = match command {
+                Command::Launch(screen) => App::new(screen),
+                _ => App::shuffled(seed()),
+            };
+            match launch(app) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(err) => {
                     eprintln!("fluff: {err}");
@@ -54,9 +58,16 @@ fn main() -> ExitCode {
     }
 }
 
-fn launch(screen: fluff_screens::Screen) -> io::Result<()> {
+/// Different every run: the clock's nanoseconds mixed with the process id.
+fn seed() -> u64 {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos() as u64);
+    nanos ^ u64::from(std::process::id()).rotate_left(32)
+}
+
+fn launch(mut app: App) -> io::Result<()> {
     theme::set(theme::load_omarchy());
-    let mut app = App::new(screen);
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout()))?;
     let session = Session::enter()?;
     let result = event_loop(&mut terminal, &mut app);

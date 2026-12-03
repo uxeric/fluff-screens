@@ -1,4 +1,4 @@
-//! Full-screen terminal scenes. The `fluff` binary opens the first one.
+//! Full-screen terminal scenes. A bare `fluff` shuffles them; `fluff <scene>` holds one.
 
 pub mod cli;
 pub mod keys;

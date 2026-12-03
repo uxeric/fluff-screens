@@ -2,6 +2,9 @@ use crate::Screen;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    /// Every scene in random order, a new one every 45 seconds.
+    Shuffle,
+    /// One scene, held.
     Launch(Screen),
     List,
     Help,
@@ -9,13 +12,14 @@ pub enum Command {
 }
 
 pub const HELP: &str = "\
-fluff — full-screen terminal scenes
+fluff: full-screen terminal scenes
 
 Usage:
-  fluff [screen]     open a scene (default: the first one)
-  fluff --list       list scenes
-  fluff --help
-  fluff --version
+  fluff              play the scenes in random order, a new one every 45 seconds
+  fluff <scene>      play one scene and stay on it
+  fluff --list       list the scenes
+  fluff --help       show this help
+  fluff --version    show the installed version
 
 Keys:
   q, esc, ctrl-c     quit
@@ -24,8 +28,10 @@ Keys:
   tab, shift-tab     next and previous scene
   ?                  hide or show the hint line
 
-The first scene is skull. While it plays, the loop polls at 16 ms.
-Space pauses it and the loop blocks, so a paused screen uses no CPU.
+A scene you pick with the arrow keys plays its full 45 seconds before the
+shuffle moves on. Paused, fluff uses no CPU and the shuffle waits.
+
+To update, run the installer again: ./install.sh in the source folder.
 
 Environment:
   FLUFF_LEGACY_KEYS=1    skip the kitty keyboard protocol
@@ -34,26 +40,23 @@ Environment:
 /// `args` is the process arguments without argv0.
 pub fn parse(args: &[String]) -> Result<Command, String> {
     match args {
-        [] => Ok(Command::Launch(Screen::ALL[0])),
+        [] => Ok(Command::Shuffle),
         [flag] if flag == "--help" || flag == "-h" => Ok(Command::Help),
         [flag] if flag == "--version" || flag == "-V" => Ok(Command::Version),
-        [flag] if flag == "--list" => Ok(Command::List),
+        [flag] if flag == "--list" || flag == "-l" => Ok(Command::List),
         [name] if !name.starts_with('-') => Screen::parse(name)
             .map(Command::Launch)
-            .ok_or_else(|| format!("unknown screen `{name}`")),
-        [other] => Err(format!("unknown argument `{other}`")),
-        _ => Err("too many arguments".to_string()),
+            .ok_or_else(|| format!("unknown scene `{name}` (fluff --list shows them)")),
+        [other] => Err(format!("unknown option `{other}` (try fluff --help)")),
+        _ => Err("fluff takes one scene name at most (try fluff --help)".to_string()),
     }
 }
 
 #[must_use]
 pub fn list() -> String {
     let mut out = String::new();
-    for (index, screen) in Screen::ALL.iter().enumerate() {
+    for screen in Screen::ALL {
         out.push_str(screen.name());
-        if index == 0 {
-            out.push_str("    first");
-        }
         out.push('\n');
     }
     out
@@ -68,10 +71,10 @@ mod tests {
     }
 
     #[test]
-    fn no_args_opens_the_first_screen() {
-        assert_eq!(parse(&args(&[])).unwrap(), Command::Launch(Screen::ALL[0]));
-        assert_eq!(Screen::ALL[0], Screen::Skull);
-        assert!(list().starts_with("skull    first\n"));
+    fn no_args_shuffles_and_the_list_names_every_scene() {
+        assert_eq!(parse(&args(&[])).unwrap(), Command::Shuffle);
+        assert_eq!(list().lines().count(), Screen::ALL.len());
+        assert!(list().lines().any(|line| line == "skull"));
     }
 
     #[test]
@@ -86,12 +89,12 @@ mod tests {
         assert!(
             parse(&args(&["nope"]))
                 .unwrap_err()
-                .contains("unknown screen")
+                .contains("unknown scene")
         );
         assert!(
             parse(&args(&["--nope"]))
                 .unwrap_err()
-                .contains("unknown argument")
+                .contains("unknown option")
         );
         assert!(parse(&args(&["skull", "extra"])).is_err());
     }

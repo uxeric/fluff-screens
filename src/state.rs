@@ -1,15 +1,53 @@
 use crate::Screen;
 use crate::keys::Action;
 
+/// The loop advances about sixty ticks a second.
+pub const TICKS_PER_SECOND: u64 = 60;
+/// How long a scene plays before shuffle moves on.
+pub const SHUFFLE_SECONDS: u64 = 45;
+
 /// Which scene is up, and whether its clock is running.
 pub struct App {
     screen: Screen,
     tick: u64,
     playing: bool,
     hint: bool,
+    shuffle: Option<Shuffle>,
+}
+
+/// Plays the scenes in random order, a new one every `SHUFFLE_SECONDS`.
+struct Shuffle {
+    state: u64,
+    /// The tick the current scene came up on.
+    since: u64,
+}
+
+impl Shuffle {
+    /// xorshift64*: plenty for picking a scene, and no dependency.
+    fn next(&mut self) -> u64 {
+        self.state ^= self.state >> 12;
+        self.state ^= self.state << 25;
+        self.state ^= self.state >> 27;
+        self.state.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    }
+
+    /// A scene other than `current`, when there is another.
+    fn pick(&mut self, current: Option<Screen>) -> Screen {
+        let others: Vec<Screen> = Screen::ALL
+            .iter()
+            .copied()
+            .filter(|screen| Some(*screen) != current)
+            .collect();
+        if others.is_empty() {
+            return current.unwrap_or(Screen::ALL[0]);
+        }
+        let index = usize::try_from(self.next() % others.len() as u64).unwrap_or(0);
+        others[index]
+    }
 }
 
 impl App {
+    /// One scene, held until the viewer moves on.
     #[must_use]
     pub fn new(screen: Screen) -> Self {
         Self {
@@ -17,6 +55,22 @@ impl App {
             tick: 0,
             playing: true,
             hint: true,
+            shuffle: None,
+        }
+    }
+
+    /// A random scene, then another every `SHUFFLE_SECONDS`. `seed` picks the order.
+    #[must_use]
+    pub fn shuffled(seed: u64) -> Self {
+        // xorshift never leaves zero, so a zero seed gets a fixed odd one.
+        let mut shuffle = Shuffle {
+            state: seed | 1,
+            since: 0,
+        };
+        let screen = shuffle.pick(None);
+        Self {
+            shuffle: Some(shuffle),
+            ..Self::new(screen)
         }
     }
 
@@ -40,10 +94,23 @@ impl App {
         self.hint
     }
 
-    /// One frame. A paused scene stays on the frame it paused on.
+    #[must_use]
+    pub fn shuffling(&self) -> bool {
+        self.shuffle.is_some()
+    }
+
+    /// One frame. A paused scene stays on the frame it paused on, and shuffle waits with it.
     pub fn advance(&mut self) {
-        if self.playing {
-            self.tick = self.tick.wrapping_add(1);
+        if !self.playing {
+            return;
+        }
+        self.tick = self.tick.wrapping_add(1);
+        let tick = self.tick;
+        if let Some(shuffle) = &mut self.shuffle
+            && tick.wrapping_sub(shuffle.since) >= SHUFFLE_SECONDS * TICKS_PER_SECOND
+        {
+            shuffle.since = tick;
+            self.screen = shuffle.pick(Some(self.screen));
         }
     }
 
@@ -58,16 +125,25 @@ impl App {
             }
             Action::Next => {
                 self.screen = self.screen.next();
+                self.restart_shuffle();
                 true
             }
             Action::Prev => {
                 self.screen = self.screen.prev();
+                self.restart_shuffle();
                 true
             }
             Action::ToggleHint => {
                 self.hint = !self.hint;
                 true
             }
+        }
+    }
+
+    /// A scene picked by hand gets its full turn before shuffle moves on.
+    fn restart_shuffle(&mut self) {
+        if let Some(shuffle) = &mut self.shuffle {
+            shuffle.since = self.tick;
         }
     }
 }
@@ -105,5 +181,41 @@ mod tests {
         assert!(app.hint());
         assert!(app.apply(Action::ToggleHint));
         assert!(!app.hint());
+    }
+
+    #[test]
+    fn shuffle_moves_on_after_its_turn_and_a_named_scene_stays() {
+        let turn = SHUFFLE_SECONDS * TICKS_PER_SECOND;
+        let mut shuffled = App::shuffled(7);
+        assert!(shuffled.shuffling());
+        let mut pinned = App::new(Screen::Skull);
+        assert!(!pinned.shuffling());
+        let mut changes = 0;
+        let mut last = shuffled.screen();
+        for _ in 0..turn * 3 {
+            shuffled.advance();
+            pinned.advance();
+            if shuffled.screen() != last {
+                changes += 1;
+                last = shuffled.screen();
+            }
+        }
+        assert_eq!(pinned.screen(), Screen::Skull);
+        if Screen::ALL.len() > 1 {
+            assert_eq!(changes, 3, "a new scene every {turn} ticks");
+        } else {
+            assert_eq!(changes, 0, "one scene has nowhere to go");
+        }
+    }
+
+    #[test]
+    fn shuffle_waits_while_paused() {
+        let turn = SHUFFLE_SECONDS * TICKS_PER_SECOND;
+        let mut app = App::shuffled(3);
+        assert!(app.apply(Action::TogglePause));
+        for _ in 0..turn * 2 {
+            app.advance();
+        }
+        assert_eq!(app.tick(), 0);
     }
 }

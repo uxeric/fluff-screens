@@ -105,6 +105,12 @@ mod tests {
         is_red(cell.fg) || is_red(cell.bg)
     }
 
+    /// Drips are lit filaments, brighter than the dim glass rim and the smudge.
+    fn cell_bright_red(cell: &ratatui::buffer::Cell) -> bool {
+        let bright = |color: Color| matches!(color, Color::Rgb(r, ..) if r > 150) && is_red(color);
+        bright(cell.fg) || bright(cell.bg)
+    }
+
     #[derive(Clone, Debug)]
     struct Eye {
         x: f32,
@@ -206,7 +212,9 @@ mod tests {
         let mut seen = false;
         for y in (eye.bottom + 1)..area.height.saturating_sub(1) {
             let near = (col.saturating_sub(1)..=col.saturating_add(1)).any(|x| {
-                x < area.width && cell_red(cell(terminal, x, y)) && !cell_hot(cell(terminal, x, y))
+                x < area.width
+                    && cell_bright_red(cell(terminal, x, y))
+                    && !cell_hot(cell(terminal, x, y))
             });
             if near {
                 seen = true;
@@ -224,7 +232,7 @@ mod tests {
     }
 
     #[test]
-    fn the_skull_has_three_eyes_and_the_forehead_drip_falls_farthest() {
+    fn the_skull_has_three_eyes_and_the_right_socket_drip_falls_farthest() {
         for (width, height) in [(80, 24), (120, 40), (200, 60)] {
             let app = App::new(Screen::Skull);
             let terminal = draw(&app, width, height);
@@ -235,9 +243,11 @@ mod tests {
                 reaches.iter().all(|reach| *reach >= 3),
                 "{width}x{height} drips {reaches:?} eyes {eyes:?}"
             );
+            // In the reference the right socket's drip runs off the bottom of the panel.
+            let right = if eyes[1].x > eyes[2].x { 1 } else { 2 };
             assert!(
-                reaches[0] >= reaches[1] && reaches[0] >= reaches[2],
-                "{width}x{height} forehead drip {reaches:?}"
+                reaches.iter().all(|reach| reaches[right] >= *reach),
+                "{width}x{height} right socket drip {reaches:?}"
             );
             let columns: Vec<i32> = eyes.iter().map(|eye| eye.x.round() as i32).collect();
             assert!(
@@ -365,14 +375,38 @@ mod tests {
     fn look_frames() {
         let dir = std::env::var("FLUFF_LOOK").unwrap_or_else(|_| "/tmp/fluff-look".to_string());
         std::fs::create_dir_all(&dir).expect("look dir");
-        for (name, tick, width, height) in [
-            ("wide-0", 0, 160, 50),
-            ("wide-7", 7, 160, 50),
-            ("wide-16", 16, 160, 50),
-            ("wide-40", 40, 160, 50),
-            ("term-0", 0, 80, 24),
-        ] {
+        // FLUFF_LOOK_TICKS=0,240,480 picks the frames. FLUFF_LOOK_SIZE=110x32 sets
+        // their size (default 160x50) and hides the hint row.
+        let size = std::env::var("FLUFF_LOOK_SIZE").ok().and_then(|size| {
+            let (width, height) = size.split_once('x')?;
+            Some((width.trim().parse().ok()?, height.trim().parse().ok()?))
+        });
+        let (width, height) = size.unwrap_or((160, 50));
+        let picked: Vec<(String, u64, u16, u16)> = std::env::var("FLUFF_LOOK_TICKS")
+            .map(|ticks| {
+                ticks
+                    .split(',')
+                    .filter_map(|tick| tick.trim().parse().ok())
+                    .map(|tick| (format!("wide-{tick:05}"), tick, width, height))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let frames = if picked.is_empty() {
+            vec![
+                ("wide-0".to_string(), 0, 160, 50),
+                ("wide-240".to_string(), 240, 160, 50),
+                ("wide-480".to_string(), 480, 160, 50),
+                ("wide-720".to_string(), 720, 160, 50),
+                ("term-0".to_string(), 0, 80, 24),
+            ]
+        } else {
+            picked
+        };
+        for (name, tick, width, height) in frames {
             let mut app = App::new(Screen::Skull);
+            if size.is_some() {
+                assert!(app.apply(Action::ToggleHint));
+            }
             for _ in 0..tick {
                 app.advance();
             }

@@ -3,7 +3,7 @@ mod skull;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
-/// Scenes the `fluff` binary can open. `ALL[0]` is the one a bare `fluff` launches.
+/// Scenes the `fluff` binary can open. A bare `fluff` shuffles through all of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Skull,

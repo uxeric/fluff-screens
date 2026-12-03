@@ -1,62 +1,129 @@
-# fluff
+<div align="center">
 
-Full-screen terminal scenes. `fluff` opens the first one, `skull`, on the alternate screen. Further scenes are another variant of `Screen`.
+<img src="assets/readme/hero.svg" width="100%" alt="fluff playing the skull: a red scanline hologram with three glowing eyes and long drips. A glitch beam flickers across it, then the skull lunges forward over a red flood.">
 
-The skull is a red scanline face with three eyes, drawn with half-block pixels. Empty cells stay unpainted, so the terminal background shows through. `examples/skull.mp4` is the reference.
+# fluff - Full-Screen Terminal Scenes
 
-| Path | What it is |
-| --- | --- |
-| `src/main.rs` | Alternate screen, keyboard protocol, event loop |
-| `src/state.rs` | Which scene, the clock, pause, the hint |
-| `src/keys.rs` | Keys to actions |
-| `src/ui.rs` | Scene, then the hint row |
-| `src/screens/` | One module per scene. `Screen::ALL[0]` is what a bare `fluff` opens |
-| `src/theme.rs` | Hint colours from the Omarchy theme. Scene art does not read it |
-| `tools/look.py` | Rasterize a frame dump |
+**Fluff for your terminal. Something to look at while nothing's happening.**<br>
+The project is `fluff-screens`, the command is `fluff`. Type it, lean back, don't blink.
 
-## Running locally
+<a href="#install"><img alt="built with Rust" src="https://img.shields.io/badge/built_with-Rust-ff2a1c?style=for-the-badge&logo=rust&logoColor=white&labelColor=1a0302"></a>
+<a href="https://ratatui.rs"><img alt="ratatui 0.30" src="https://img.shields.io/badge/ratatui-0.30-ffd6c2?style=for-the-badge&labelColor=1a0302"></a>
+<a href="https://omarchy.org"><img alt="made for Omarchy 4" src="https://img.shields.io/badge/made_for-Omarchy_4-b0120c?style=for-the-badge&labelColor=1a0302"></a>
+
+<kbd>[install](#install)</kbd>&nbsp;
+<kbd>[use](#use)</kbd>&nbsp;
+<kbd>[keys](#keys)</kbd>&nbsp;
+<kbd>[faq](#faq)</kbd>
+
+</div>
+
+```diff
++ [ ok ] scanline skull hologram with three eyes
++ [ ok ] glitch beams
++ [ ok ] a jump scare, every minute or so
++ [ ok ] shuffles scenes, a new one every 45 seconds
++ [ ok ] paused, it uses no CPU
++ [ ok ] leaves your terminal background alone
+- [ -- ] more than one scene (yet)
+```
+
+`fluff` plays full-screen scenes in your terminal, drawn with half-block pixels, built for [Omarchy](https://omarchy.org) and happy in any terminal with true colour. It plays them in random order and moves on every 45 seconds. Empty pixels stay unpainted, so your terminal's own background shows through.
+
+<img src="assets/readme/divider.svg" width="100%" alt="">
+
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/uxeric/fluff-screens/HEAD/install.sh | bash
+```
+
+- It builds `fluff` from source into `~/.local/bin/fluff`, no root needed, and offers to install Rust if you don't have it.
+- On Omarchy it adds `fluff` to the app launcher.
+- Run the same line again to update. It rebuilds only when there's something new; `--force` rebuilds anyway.
+- From a checkout, `./install.sh` builds that checkout instead of downloading.
+- `./install.sh --uninstall` removes it, and `./install.sh --help` lists the settings.
+
+## Use
+
+```sh
+fluff              # every scene in random order, a new one every 45 seconds
+fluff skull        # one scene, and it stays
+fluff --list       # the scene names
+fluff --help       # all of the above, plus the keys
+fluff --version    # what you have installed
+```
+
+A scene you pick with the arrow keys gets its full 45 seconds before the shuffle moves on. Pause, and the shuffle waits with you.
+
+## Keys
+
+| Action | Keys |
+|---|---|
+| Quit | <kbd>q</kbd> / <kbd>Esc</kbd> / <kbd>Ctrl</kbd>+<kbd>C</kbd> |
+| Pause and resume | <kbd>Space</kbd> |
+| Previous / next scene | <kbd>←</kbd> / <kbd>→</kbd>, <kbd>h</kbd> / <kbd>l</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> / <kbd>Tab</kbd> |
+| Hide or show the hint line | <kbd>?</kbd> |
+
+## Scenes
+
+<details>
+<summary><b>skull</b></summary>
+
+A red scanline hologram of a skull with three eyes, one on the forehead, and long drips running from each. It fills nearly the whole height of the screen and stretches sideways toward the edges, up to 1.6 times its natural width, so it still reads as a face on a wide terminal.
+
+Glitch beams flash across it in bursts: pairs and triples of hairlines, and wide bands that shove the scanlines sideways.
+
+Every 30 to 90 seconds it lunges. The print tears, the eyes go out, then the face slams forward over a red flood with its eyes burning white, and pulls back. The flood rises once and fades; it never strobes.
+
+</details>
+
+<img src="assets/readme/divider.svg" width="100%" alt="">
+
+## FAQ
+
+> [!NOTE]
+> **Why is there only one scene?**<br>
+> Because the skull came first. A scene is one module in `src/screens/` and one line in `Screen::ALL`, and the shuffle picks it up from there.
+
+> [!WARNING]
+> **The skull got me.**<br>
+> That's the jump scare. It comes every 30 to 90 seconds, never in the first 25. There's no switch to turn it off yet.
+
+> [!CAUTION]
+> **Is it safe to leave running?**<br>
+> The scare's red flood is a single flash that rises and fades, and the beams cover thin strips, so it stays under three flashes a second. If flashing light affects you, give it a pass anyway.
+
+> [!TIP]
+> **Does it eat CPU?**<br>
+> About a millisecond a frame. Press <kbd>Space</kbd> and it stops drawing altogether.
+
+<details>
+<summary><b>Development</b></summary>
 
 Rust 1.88 or newer. ratatui 0.30 brings crossterm 0.29.
 
 ```sh
-cargo run --quiet --
-cargo run --quiet -- skull
-cargo run --quiet -- --list
-```
-
-```sh
-# optional. set it to skip the kitty keyboard protocol
-# FLUFF_LEGACY_KEYS=1
-```
-
-| Variable | Required | Example |
-| --- | --- | --- |
-| `FLUFF_LEGACY_KEYS` | no | `1` skips the kitty keyboard protocol. Unset uses it when the terminal supports it |
-
-`fluff` with no arguments opens `Screen::ALL[0]`. It refuses to start when stdout is not a terminal.
-
-While a scene plays, the loop polls every 16 ms. Space pauses it and the loop blocks, so a paused screen uses no CPU.
-
-## Keys
-
-| Key | Does |
-| --- | --- |
-| `q`, `esc`, `ctrl-c` | quit |
-| `space` | pause and resume |
-| `left`, `right`, `h`, `l` | previous and next scene |
-| `tab`, `shift-tab` | next and previous scene |
-| `?` | hide or show the hint line |
-
-`fluff --help` prints the same list.
-
-## Build
-
-```sh
-cargo build --release
+cargo run --quiet --              # shuffle
+cargo run --quiet -- skull        # one scene
+cargo build --release             # target/release/fluff
 cargo test
 ```
 
-The release binary is `target/release/fluff`. Install it with `cargo install --path . --locked` if you want it on `PATH`. Nothing installs itself.
+| Path | What it is |
+|---|---|
+| `src/main.rs` | Alternate screen, keyboard protocol, event loop |
+| `src/cli.rs` | Arguments and `--help` |
+| `src/state.rs` | Which scene, the shuffle, the clock, pause, the hint |
+| `src/keys.rs` | Keys to actions |
+| `src/ui.rs` | Scene, then the hint row |
+| `src/screens/` | One module per scene. `Screen::ALL` is what the shuffle draws from |
+| `src/theme.rs` | Hint colours from the Omarchy theme. Scene art does not read it |
+| `install.sh` | Build and install, update, uninstall |
+| `tools/look.py` | Rasterize a frame dump |
+| `tools/readme_svg.py` | Build the animated hero above from frame dumps |
+
+While a scene plays, the loop polls every 16 ms. Paused, it blocks on the next key.
 
 To look at a scene without opening a terminal, dump frames and rasterize them with JetBrains Mono:
 
@@ -65,9 +132,34 @@ FLUFF_LOOK=/tmp/fluff-look cargo test --lib look_frames -- --ignored
 python3 tools/look.py /tmp/fluff-look
 ```
 
+`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, and `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row. The first glitch burst lands around tick 102, and the first scare runs from tick 3134 to 3204. `examples/skull.mp4` is the reference the skull was drawn from.
+
+To rebuild the hero image:
+
+```sh
+FLUFF_LOOK=/tmp/fluff-hero FLUFF_LOOK_SIZE=110x32 FLUFF_LOOK_TICKS=0,105,3152 \
+    cargo test --lib look_frames -- --ignored
+python3 tools/readme_svg.py /tmp/fluff-hero assets/readme/hero.svg
+```
+
+| Variable | Does |
+|---|---|
+| `FLUFF_LEGACY_KEYS=1` | Skips the kitty keyboard protocol. Unset, fluff uses it when the terminal supports it |
+
 | Symptom | Meaning | Fix |
-| --- | --- | --- |
+|---|---|---|
 | `fluff: not a terminal` | stdout is not a tty | Run it in a terminal |
 | The hint colours are the built-in grey | `~/.local/state/omarchy/current/theme/colors.toml` is missing or has no `#rrggbb` foreground | The scene still draws. The hint falls back |
 | A key fires twice | The kitty protocol is reporting releases | `FLUFF_LEGACY_KEYS=1`, or keep the default, which ignores releases |
 | `cargo build --locked` fails after a version bump | `Cargo.lock` is stale | Build once without `--locked` so the lockfile follows, and keep both |
+
+</details>
+
+<div align="center">
+<br>
+
+<img src="assets/readme/divider.svg" width="60%" alt="">
+
+<sub><code>signal lost</code></sub>
+
+</div>
