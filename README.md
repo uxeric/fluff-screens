@@ -24,6 +24,7 @@ The project is `fluff-screens`, the command is `fluff`. Type it, lean back, don'
 + [ ok ] a jump scare, every minute or so
 + [ ok ] it laughs about it afterwards
 + [ ok ] a cab fleet's maintenance terminal that never stops logging
++ [ ok ] an amber market terminal that panics now and then
 + [ ok ] shuffles scenes, a new one every 45 seconds
 + [ ok ] paused, it uses no CPU
 + [ ok ] leaves your terminal background alone
@@ -93,6 +94,17 @@ Then the procedure loops, about 20 seconds a turn. Analysis sweeps a scanning be
 
 </details>
 
+<details>
+<summary><b>market</b></summary>
+
+A trading terminal on old amber phosphor. A peach title bar runs the full width of the top row, with your local day and time on it. Under it sit the range chips and the date span, from the start of the selected range to today, then a live chart of thin glowing bars with a price axis on the right, and a ticker tape crawls along the bottom.
+
+The tube warms up from deep red. New bars stream in from the right, and the newest one climbs as its trades come in, with the latest price riding the axis. Every 12 seconds the range moves to the next chip: the dates and prices roll like a split-flap board, and the bars re-form in a wave. Now and then a crosshair glides across the chart and reads a bar out.
+
+About 20 seconds in, and every 50 seconds after, the market panics. The bars cascade to the floor from the newest back, the glass jolts, and WARNING fills the chart in giant scanlined letters over an extreme-volatility notice and a countdown. The chart freezes until trading resumes and the bars grow back.
+
+</details>
+
 <img src="assets/readme/divider.svg" width="100%" alt="">
 
 ## FAQ
@@ -132,7 +144,7 @@ cargo test
 | `src/state.rs` | Which scene, the shuffle, the clock, pause, the hint |
 | `src/keys.rs` | Keys to actions |
 | `src/ui.rs` | Scene, then the hint row |
-| `src/screens/` | One module per scene. `Screen::ALL` is what the shuffle draws from |
+| `src/screens/` | One module per scene. `Screen::ALL` is what the shuffle draws from. `kit.rs` holds the canvas and colour helpers fleet and market share |
 | `src/theme.rs` | Hint colours from the Omarchy theme. Scene art does not read it |
 | `src/update.rs` | The check for a newer version, and the update and restart |
 | `install.sh` | Build and install, update, uninstall |
@@ -148,7 +160,7 @@ FLUFF_LOOK=/tmp/fluff-look cargo test --lib look_frames -- --ignored
 python3 tools/look.py /tmp/fluff-look
 ```
 
-`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row, and `FLUFF_LOOK_SCREEN=fleet` picks the scene (default skull). The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. In fleet, the power-on runs to tick 150, then analysis to 450, calculation to 990, transfer to 1230, and the slab to 1380, when the procedure starts over. `examples/skull.mp4` is the reference the skull was drawn from.
+`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row, and `FLUFF_LOOK_SCREEN=fleet` picks the scene (default skull). The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. In fleet, the power-on runs to tick 150, then analysis to 450, calculation to 990, transfer to 1230, and the slab to 1380, when the procedure starts over. In market, the first range change is at tick 720 and the first warning runs from tick 1260 to 1680: the cascade to 1308, the letters to 1620, then the regrowth. The next warning starts 3000 ticks after the last one did. The clock and dates come from your system clock, so they differ from run to run. `examples/skull.mp4` is the reference the skull was drawn from.
 
 To rebuild the hero image:
 

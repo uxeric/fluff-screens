@@ -463,18 +463,55 @@ mod tests {
     }
 
     #[test]
-    fn the_fleet_title_bar_spans_the_whole_top_row() {
-        for (width, height) in [(80, 24), (120, 40), (200, 60)] {
-            let terminal = draw(&aged(Screen::Fleet, 400), width, height);
-            for x in 0..width {
-                assert_ne!(
-                    cell(&terminal, x, 0).bg,
-                    Color::Reset,
-                    "{width}x{height}: column {x} of the title bar is bare"
-                );
+    fn the_title_bars_span_the_whole_top_row() {
+        for (screen, title) in [(Screen::Fleet, "KESTREL"), (Screen::Market, "MARKET DATA")] {
+            for (width, height) in [(80, 24), (120, 40), (200, 60)] {
+                let terminal = draw(&aged(screen, 400), width, height);
+                for x in 0..width {
+                    assert_ne!(
+                        cell(&terminal, x, 0).bg,
+                        Color::Reset,
+                        "{screen:?} {width}x{height}: column {x} of the title bar is bare"
+                    );
+                }
+                assert!(row_text(&terminal, 0).contains(title), "{screen:?}");
             }
-            assert!(row_text(&terminal, 0).contains("KESTREL"));
         }
+    }
+
+    #[test]
+    fn the_market_streams_then_warns_and_freezes_its_range() {
+        let bars = |terminal: &Terminal<TestBackend>| {
+            screen_text(terminal)
+                .chars()
+                .filter(|ch| matches!(ch, '┃' | '╻'))
+                .count()
+        };
+        let open = draw(&aged(Screen::Market, 450), 120, 40);
+        let text = screen_text(&open);
+        assert!(text.contains("YTD") && text.contains("FROM"), "{text}");
+        assert!(bars(&open) > 100, "only {} bar cells", bars(&open));
+        assert!(!text.contains("VOLATILITY"));
+        let later = draw(&aged(Screen::Market, 450 + 48), 120, 40);
+        assert_ne!(
+            screen_text(&open),
+            screen_text(&later),
+            "the chart stood still"
+        );
+
+        let warned = draw(&aged(Screen::Market, 1450), 120, 40);
+        let text = screen_text(&warned);
+        assert!(text.contains("EXTREME VOLATILITY DETECTED"), "{text}");
+        assert!(text.contains("MARKET WARNING"), "{text}");
+        assert_eq!(bars(&warned), 0, "bars stood through the warning");
+        let frozen = draw(&aged(Screen::Market, 1600), 120, 40);
+        assert_eq!(
+            row_text(&warned, 2),
+            row_text(&frozen, 2),
+            "the range moved during the warning"
+        );
+        let back = draw(&aged(Screen::Market, 1800), 120, 40);
+        assert!(bars(&back) > 100, "the market never came back");
     }
 
     #[test]

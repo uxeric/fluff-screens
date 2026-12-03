@@ -11,11 +11,11 @@
 //! band rolls down the glass. Only the title bar, the slab, the highlighted log
 //! row and the marker digits paint a background.
 
-use ratatui::buffer::{Buffer, Cell};
+use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::Color;
 
-type Rgb = (u8, u8, u8);
+use super::kit::{Canvas, Rgb, color, hash, hash01, mix, ramp, shift_row, typed};
 
 /// The title bar and the slab.
 const GLASS: Rgb = (168, 238, 246);
@@ -97,81 +97,6 @@ pub(crate) fn paint(buf: &mut Buffer, area: Rect, age: u64) {
     roll(&mut canvas, age);
     tear(&mut canvas, age);
     power_on(&mut canvas, age);
-}
-
-// ---------------------------------------------------------------- canvas
-
-struct Canvas<'a> {
-    buf: &'a mut Buffer,
-    area: Rect,
-    w: i32,
-    h: i32,
-}
-
-impl<'a> Canvas<'a> {
-    fn new(buf: &'a mut Buffer, area: Rect) -> Self {
-        Self {
-            buf,
-            area,
-            w: i32::from(area.width),
-            h: i32::from(area.height),
-        }
-    }
-
-    fn cell(&mut self, x: i32, y: i32) -> Option<&mut Cell> {
-        if x < 0 || y < 0 || x >= self.w || y >= self.h {
-            return None;
-        }
-        let cx = self.area.x.checked_add(u16::try_from(x).ok()?)?;
-        let cy = self.area.y.checked_add(u16::try_from(y).ok()?)?;
-        self.buf.cell_mut((cx, cy))
-    }
-
-    fn put(&mut self, x: i32, y: i32, ch: char, fg: Rgb) {
-        if let Some(cell) = self.cell(x, y) {
-            cell.set_char(ch).set_fg(color(fg));
-        }
-    }
-
-    fn put_on(&mut self, x: i32, y: i32, ch: char, fg: Rgb, bg: Rgb) {
-        if let Some(cell) = self.cell(x, y) {
-            cell.set_char(ch).set_fg(color(fg)).set_bg(color(bg));
-        }
-    }
-
-    fn bold(&mut self, x: i32, y: i32) {
-        if let Some(cell) = self.cell(x, y) {
-            cell.set_style(Style::new().add_modifier(Modifier::BOLD));
-        }
-    }
-
-    fn blank(&mut self, x: i32, y: i32) -> bool {
-        let w = self.w;
-        let h = self.h;
-        if x < 0 || y < 0 || x >= w || y >= h {
-            return false;
-        }
-        self.cell(x, y)
-            .is_some_and(|cell| cell.symbol() == " " && cell.bg == Color::Reset)
-    }
-
-    /// Writes `text` from `x`; returns the column after it.
-    fn text(&mut self, x: i32, y: i32, text: &str, fg: Rgb) -> i32 {
-        let mut column = x;
-        for ch in text.chars() {
-            self.put(column, y, ch, fg);
-            column += 1;
-        }
-        column
-    }
-
-    fn text_bold(&mut self, x: i32, y: i32, text: &str, fg: Rgb) -> i32 {
-        let end = self.text(x, y, text, fg);
-        for column in x..end {
-            self.bold(column, y);
-        }
-        end
-    }
 }
 
 // ---------------------------------------------------------------- layout
@@ -332,25 +257,6 @@ impl Procedure {
             Stage::Complete => 1.0,
         }
     }
-}
-
-/// 0 before `start`, 1 after `start + length`.
-fn ramp(age: u64, start: u64, length: u64) -> f32 {
-    match age.checked_sub(start) {
-        None => 0.0,
-        Some(t) if t >= length => 1.0,
-        Some(t) => t as f32 / length as f32,
-    }
-}
-
-fn typed(text: &str, reveal: f32) -> &str {
-    let count = text.chars().count();
-    let keep = ((count as f32) * reveal.clamp(0.0, 1.0)).ceil() as usize;
-    let end = text
-        .char_indices()
-        .nth(keep)
-        .map_or(text.len(), |(index, _)| index);
-    &text[..end]
 }
 
 // ---------------------------------------------------------------- title bar
@@ -1259,30 +1165,7 @@ fn tear(c: &mut Canvas, age: u64) {
         let jig = hash(window, (t / 2) as i32 + row * 7, 0x51D3);
         let size = 1 + (jig % 6) as i32;
         let shift = if jig & 0x100 == 0 { size } else { -size };
-        shift_row(c, first + row, shift);
-    }
-}
-
-fn shift_row(c: &mut Canvas, y: i32, shift: i32) {
-    if y < 0 || y >= c.h {
-        return;
-    }
-    let row: Vec<Cell> = (0..c.w)
-        .map(|x| c.cell(x, y).map(|cell| cell.clone()).unwrap_or_default())
-        .collect();
-    for x in 0..c.w {
-        let from = x - shift;
-        let Some(cell) = c.cell(x, y) else {
-            continue;
-        };
-        if from < 0 || from >= row.len() as i32 {
-            cell.reset();
-            continue;
-        }
-        *cell = row[from as usize].clone();
-        if let Color::Rgb(r, g, b) = cell.fg {
-            cell.set_fg(color(mix((r, g, b), HOT, 0.3)));
-        }
+        shift_row(c, first + row, shift, HOT, 0.3);
     }
 }
 
@@ -1310,31 +1193,4 @@ fn power_on(c: &mut Canvas, age: u64) {
             }
         }
     }
-}
-
-// ---------------------------------------------------------------- helpers
-
-fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
-    let t = t.clamp(0.0, 1.0);
-    let channel =
-        |from: u8, to: u8| (f32::from(from) + (f32::from(to) - f32::from(from)) * t).round() as u8;
-    (channel(a.0, b.0), channel(a.1, b.1), channel(a.2, b.2))
-}
-
-fn color(rgb: Rgb) -> Color {
-    Color::Rgb(rgb.0, rgb.1, rgb.2)
-}
-
-fn hash(x: i32, y: i32, n: u32) -> u32 {
-    let mut mixed = (x as u32).wrapping_mul(0x9E37_79B1)
-        ^ (y as u32).wrapping_mul(0x85EB_CA6B)
-        ^ n.wrapping_mul(0xC2B2_AE35);
-    mixed ^= mixed >> 16;
-    mixed = mixed.wrapping_mul(0x7FEB_352D);
-    mixed ^= mixed >> 15;
-    mixed
-}
-
-fn hash01(x: i32, y: i32, n: u32) -> f32 {
-    (hash(x, y, n) & 0xFFFF) as f32 / 65535.0
 }

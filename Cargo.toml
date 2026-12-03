@@ -11,6 +11,7 @@ name = "fluff"
 path = "src/main.rs"
 
 [dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 ratatui = "0.30"
 toml = "1"
 
