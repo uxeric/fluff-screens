@@ -8,8 +8,8 @@
 //! Glitch beams flash in bursts, vertical and full height, like the ones in
 //! `examples/skull.mp4`. Every half minute to minute and a half the skull lunges:
 //! the print tears, the eyes go out, then the face slams forward over a red flood
-//! and pulls back. Empty pixels are `Color::Reset`, so the terminal background
-//! shows through.
+//! and pulls back, then cackles. Now and then it chuckles to itself. Empty pixels
+//! are `Color::Reset`, so the terminal background shows through.
 
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::layout::Rect;
@@ -138,6 +138,7 @@ struct Drip {
 pub(crate) fn paint(buf: &mut Buffer, area: Rect, tick: u64) {
     let fit = Fit::new(area);
     let scare = Scare::at(tick);
+    let laugh = Laugh::at(tick);
     let flash = if scare.storm {
         Some(storm(tick))
     } else if scare.running {
@@ -152,8 +153,8 @@ pub(crate) fn paint(buf: &mut Buffer, area: Rect, tick: u64) {
                     let px = i32::from(col);
                     let py = i32::from(row) * 2;
                     (
-                        shade(fit, px, py, &scare, flash.as_ref(), tick),
-                        shade(fit, px, py + 1, &scare, flash.as_ref(), tick),
+                        shade(fit, px, py, &scare, &laugh, flash.as_ref(), tick),
+                        shade(fit, px, py + 1, &scare, &laugh, flash.as_ref(), tick),
                     )
                 }
                 None => (None, None),
@@ -228,8 +229,8 @@ impl Fit {
     }
 
     /// The skull-space point under a pixel. During a scare the view zooms toward
-    /// the eyes, shakes, and tears sideways in slices.
-    fn hit(&self, px: i32, py: i32, scare: &Scare) -> Hit {
+    /// the eyes, shakes, and tears sideways in slices. Laughing, the head bobs up.
+    fn hit(&self, px: i32, py: i32, scare: &Scare, laugh: &Laugh) -> Hit {
         let sx = px as f32 + 0.5 + scare.shake as f32;
         let sy = py as f32 + 0.5;
         // At rest the screen centre shows the middle of the skull; fully zoomed
@@ -240,7 +241,7 @@ impl Fit {
         let fx = self.tx / scare.zoom;
         let fy = self.ty / scare.zoom;
         let mut x = focus_x + (sx - self.cx) * fx;
-        let y = focus_y + (sy - self.cy) * fy;
+        let y = focus_y + (sy - self.cy) * fy + laugh.lift;
         let row = ((y + 1.0) / self.ty).floor() as i32;
         x += scare.tear_at(row);
         Hit {
@@ -300,16 +301,17 @@ fn shade(
     px: i32,
     py: i32,
     scare: &Scare,
+    laugh: &Laugh,
     flash: Option<&Flash>,
     tick: u64,
 ) -> Option<Color> {
     if scare.dark {
         return None;
     }
-    let hit = fit.hit(px, py, scare);
+    let hit = fit.hit(px, py, scare, laugh);
     // In the flood the print turns to shadow, so the blazing eyes are all that's lit.
     let shadow = scare.flood > 0.4;
-    match ink(hit, scare, flash, tick) {
+    match ink(hit, scare, laugh, flash, tick) {
         Some(Glow::Paint(color)) => Some(color),
         Some(Glow::Level(_)) if shadow => Some(Color::Rgb(14, 0, 0)),
         Some(Glow::Level(level)) => Some(red(level)),
@@ -324,11 +326,11 @@ fn shade(
 }
 
 /// The skull's own light at a point: an eye's colour, a red level, or nothing.
-fn ink(hit: Hit, scare: &Scare, flash: Option<&Flash>, tick: u64) -> Option<Glow> {
+fn ink(hit: Hit, scare: &Scare, laugh: &Laugh, flash: Option<&Flash>, tick: u64) -> Option<Glow> {
     if !hit.on_art() {
         return None;
     }
-    let mut level = match eye(hit, scare, tick) {
+    let mut level = match eye(hit, scare, laugh, tick) {
         Some(Glow::Paint(color)) => return Some(Glow::Paint(color)),
         Some(Glow::Level(glow)) => glow,
         None => 0.0,
@@ -340,8 +342,8 @@ fn ink(hit: Hit, scare: &Scare, flash: Option<&Flash>, tick: u64) -> Option<Glow
         x: hit.x + beam.shove,
         ..hit
     };
-    level = level.max(features(shoved, tick));
-    level = level.max(scanline(shoved, tick));
+    level = level.max(features(shoved, laugh.drop, tick));
+    level = level.max(scanline(shoved, laugh.drop, tick));
     if beam.fill > 0.0 {
         level = if level > FLOOR {
             (level * 1.3 + 0.08).min(1.0)
@@ -359,20 +361,26 @@ fn ink(hit: Hit, scare: &Scare, flash: Option<&Flash>, tick: u64) -> Option<Glow
     (level > FLOOR).then_some(Glow::Level(level))
 }
 
-fn eye(hit: Hit, scare: &Scare, tick: u64) -> Option<Glow> {
+fn eye(hit: Hit, scare: &Scare, laugh: &Laugh, tick: u64) -> Option<Glow> {
     if scare.eyes == Eyes::Out {
         return None;
     }
     let seconds = tick as f32 / TICKS_PER_SECOND;
     let mut bloom = 0.0_f32;
+    let squint = laugh.amount;
     for eye in &EYES {
         let ex = (hit.x - eye.x) / eye.rx;
-        let ey = (hit.y - eye.y) / eye.ry;
+        // Laughing, the eyes narrow and their lower edge bows up into a ^.
+        let ey = (hit.y - eye.y) / (eye.ry * (1.0 - 0.3 * squint));
         let d = (ex * ex + ey * ey).sqrt();
+        let shut = squint > 0.25 && ey > 1.3 * ex * ex - 0.25 + (1.0 - squint) * 2.0;
         let pulse = 0.5 + 0.5 * (seconds * 1.7 + eye.phase).sin();
         let core = 0.56 + 0.06 * pulse;
         // However small the skull, the centre pixel of each eye burns.
         let centre = (hit.x - eye.x).abs() <= hit.fx * 0.5 && (hit.y - eye.y).abs() <= hit.fy * 0.5;
+        if shut && d < 1.0 {
+            continue;
+        }
         if scare.eyes == Eyes::Blaze && d < 1.12 {
             // Lunging, the eyes burn white to the rim and a little past it.
             let heat = (1.0 - d / 1.12).clamp(0.0, 1.0);
@@ -436,8 +444,9 @@ fn drip(hit: Hit, tick: u64) -> f32 {
 }
 
 /// Solid shapes in the print: the forehead bar, the lit bridge of the
-/// nose, the teeth, the jaw line, and the smudge beside the teeth.
-fn features(hit: Hit, tick: u64) -> f32 {
+/// nose, the teeth, the chin line, and the smudge beside the teeth. The lower
+/// teeth and the chin ride on the jaw, which `drop` lowers.
+fn features(hit: Hit, drop: f32, tick: u64) -> f32 {
     let (x, y) = (hit.x, hit.y);
     let grain = hash01(hit.col, hit.row, 7);
     if (0.15..0.235).contains(&x) && (-0.97..-0.64).contains(&y) {
@@ -450,11 +459,11 @@ fn features(hit: Hit, tick: u64) -> f32 {
     ) {
         return 0.68 + 0.2 * grain;
     }
-    if let Some(level) = teeth(hit) {
+    if let Some(level) = teeth(hit, drop) {
         return level;
     }
     let jaw = hit.ty * 0.5;
-    if (x - 0.19).abs() < 0.07 && (y - 0.72).abs() < jaw {
+    if (x - 0.19).abs() < 0.07 && (y - drop - 0.72).abs() < jaw {
         let segment = (x / (hit.tx * 3.0)).floor() as i32;
         if hash01(segment, 3, 21) < 0.72 {
             return 0.5;
@@ -470,15 +479,16 @@ fn features(hit: Hit, tick: u64) -> f32 {
     0.0
 }
 
-/// Two rows of blocky teeth, each tooth a stack of short dashes.
-fn teeth(hit: Hit) -> Option<f32> {
+/// Two rows of blocky teeth, each tooth a stack of short dashes. The upper row
+/// is fixed to the skull; the lower row rides on the jaw, `drop` below it.
+fn teeth(hit: Hit, drop: f32) -> Option<f32> {
     let (x, y) = (hit.x, hit.y);
     if !(0.04..0.40).contains(&x) {
         return None;
     }
     let row = if (0.21..0.37).contains(&y) {
         0
-    } else if (0.42..0.58).contains(&y) {
+    } else if (0.42..0.58).contains(&(y - drop)) {
         1
     } else {
         return None;
@@ -500,15 +510,15 @@ fn teeth(hit: Hit) -> Option<f32> {
     Some(0.72 + 0.08 * ((n >> 8) % 3) as f32)
 }
 
-/// The cranium: broken horizontal scanlines whose density follows the light.
-/// Every other pixel row is a line, counted from the crown.
-fn scanline(hit: Hit, tick: u64) -> f32 {
+/// The cranium and the jaw: broken horizontal scanlines whose density follows
+/// the light. Every other pixel row is a line, counted from the crown.
+fn scanline(hit: Hit, drop: f32, tick: u64) -> f32 {
     if hit.row.rem_euclid(2) == 1 {
         return 0.0;
     }
     let row = hit.row.div_euclid(2);
     let rag = (hash01(row, 0, 11) - 0.5) * 0.07;
-    let density = cranium(hit.x + rag, hit.y);
+    let density = cranium(hit.x + rag, hit.y).max(mandible(hit.x + rag, hit.y - drop));
     if density <= 0.0 {
         return 0.0;
     }
@@ -569,6 +579,20 @@ fn cranium(x: f32, y: f32) -> f32 {
         .map(|eye| bump(ellipse(x, y, eye.x, eye.y, eye.rx * 2.4, eye.ry * 2.8)))
         .fold(0.0, f32::max);
     (level + 0.35 * spill).min(1.0)
+}
+
+/// The lower jaw: a dim U of scanlines that cups the teeth, from under the
+/// cheeks round to the chin. It's what drops when the skull laughs.
+fn mandible(x: f32, y: f32) -> f32 {
+    if y < 0.16 {
+        return 0.0;
+    }
+    let d = ellipse(x, y, 0.12, 0.36, 0.37, 0.33).sqrt();
+    if !(0.8..1.0).contains(&d) {
+        return 0.0;
+    }
+    // Brighter toward the chin, where the light from above catches it.
+    0.3 + 0.25 * smoothstep(0.3, 0.65, y)
 }
 
 /// The curl on the right cheek: an open ring with a tail.
@@ -753,11 +777,7 @@ impl Scare {
     };
 
     fn at(tick: u64) -> Self {
-        let cycle = i32::try_from(tick / SCARE_CYCLE % 100_000).unwrap_or(0);
-        // Each cycle's scare lands 25 to 55 seconds in, so they come 30 to 90
-        // seconds apart and never in the first 25 seconds.
-        let start = 1500 + u64::from(hash(cycle, 0, 51) % 1800);
-        let Some(t) = (tick % SCARE_CYCLE).checked_sub(start) else {
+        let Some(t) = since_scare(tick) else {
             return Self::REST;
         };
         if t >= SCARE_TICKS {
@@ -827,6 +847,89 @@ impl Scare {
             return 0.0;
         }
         (hash01(slice, deal, 61) * 2.0 - 1.0) * self.tear * 0.18
+    }
+}
+
+/// Where this minute's scare starts, in ticks into the cycle. Each cycle's scare
+/// lands 25 to 55 seconds in, so they come 30 to 90 seconds apart and never in
+/// the first 25 seconds.
+fn scare_start(tick: u64) -> u64 {
+    let cycle = i32::try_from(tick / SCARE_CYCLE % 100_000).unwrap_or(0);
+    1500 + u64::from(hash(cycle, 0, 51) % 1800)
+}
+
+/// Ticks since this cycle's scare began, if it has.
+fn since_scare(tick: u64) -> Option<u64> {
+    (tick % SCARE_CYCLE).checked_sub(scare_start(tick))
+}
+
+// ---------------------------------------------------------------------------
+// The laugh
+
+/// The cackle that follows every scare: it got you, and it knows it.
+const CACKLE_TICKS: u64 = 150;
+/// A chuckle to itself, about once every half minute.
+const CHUCKLE_TICKS: u64 = 80;
+const CHUCKLE_CYCLE: u64 = 1800;
+/// One "ha": the jaw opens and snaps shut about six times a second.
+const HA_TICKS: u64 = 10;
+/// How far the jaw drops on a full "ha", in skull units.
+const JAW_DROP: f32 = 0.2;
+
+/// What the laugh is doing to this frame. Outside a laugh everything is at rest.
+struct Laugh {
+    /// How hard it's laughing, 0 to 1: it builds in and trails off.
+    amount: f32,
+    /// How far the jaw hangs open.
+    drop: f32,
+    /// How far the head has bobbed up.
+    lift: f32,
+}
+
+impl Laugh {
+    const REST: Laugh = Laugh {
+        amount: 0.0,
+        drop: 0.0,
+        lift: 0.0,
+    };
+
+    fn at(tick: u64) -> Self {
+        if let Some(t) = since_scare(tick) {
+            // Right after the scare's beat of black, the face comes back cackling.
+            if let Some(l) = t.checked_sub(SCARE_TICKS)
+                && l < CACKLE_TICKS
+            {
+                return Self::shape(l, CACKLE_TICKS, 1.0);
+            }
+            // No chuckle crowding the scare or its cackle.
+            if t < SCARE_TICKS + CACKLE_TICKS + 120 {
+                return Self::REST;
+            }
+        } else if scare_start(tick) - tick % SCARE_CYCLE < CHUCKLE_TICKS + 60 {
+            return Self::REST;
+        }
+        let cycle = i32::try_from(tick / CHUCKLE_CYCLE % 100_000).unwrap_or(0);
+        // Five to twenty-five seconds into each half minute.
+        let start = 300 + u64::from(hash(cycle, 0, 71) % 1200);
+        match (tick % CHUCKLE_CYCLE).checked_sub(start) {
+            Some(l) if l < CHUCKLE_TICKS => Self::shape(l, CHUCKLE_TICKS, 0.8),
+            _ => Self::REST,
+        }
+    }
+
+    /// `l` ticks into a laugh `length` long, at `strength`.
+    fn shape(l: u64, length: u64, strength: f32) -> Self {
+        let build = (l as f32 / 8.0).min(1.0);
+        let fade = ((length - l) as f32 / 24.0).min(1.0);
+        let amount = build * fade * strength;
+        // Each "ha" opens quickly and snaps shut.
+        let phase = (l % HA_TICKS) as f32 / HA_TICKS as f32;
+        let open = (phase * std::f32::consts::PI).sin().powf(1.2);
+        Self {
+            amount,
+            drop: amount * JAW_DROP * (0.25 + 0.75 * open),
+            lift: amount * (0.012 + 0.02 * open),
+        }
     }
 }
 

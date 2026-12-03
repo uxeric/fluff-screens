@@ -22,6 +22,7 @@ The project is `fluff-screens`, the command is `fluff`. Type it, lean back, don'
 + [ ok ] scanline skull hologram with three eyes
 + [ ok ] glitch beams
 + [ ok ] a jump scare, every minute or so
++ [ ok ] it laughs about it afterwards
 + [ ok ] shuffles scenes, a new one every 45 seconds
 + [ ok ] paused, it uses no CPU
 + [ ok ] leaves your terminal background alone
@@ -75,6 +76,8 @@ A red scanline hologram of a skull with three eyes, one on the forehead, and lon
 Glitch beams flash across it in bursts: pairs and triples of hairlines, and wide bands that shove the scanlines sideways.
 
 Every 30 to 90 seconds it lunges. The print tears, the eyes go out, then the face slams forward over a red flood with its eyes burning white, and pulls back. The flood rises once and fades; it never strobes.
+
+Then it laughs: the eyes squeeze shut into arches, the head bobs and the jaw drops open on every "ha". Between scares it lets out a shorter chuckle now and then.
 
 </details>
 
@@ -132,7 +135,7 @@ FLUFF_LOOK=/tmp/fluff-look cargo test --lib look_frames -- --ignored
 python3 tools/look.py /tmp/fluff-look
 ```
 
-`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, and `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row. The first glitch burst lands around tick 102, and the first scare runs from tick 3134 to 3204. `examples/skull.mp4` is the reference the skull was drawn from.
+`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, and `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row. The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. `examples/skull.mp4` is the reference the skull was drawn from.
 
 To rebuild the hero image:
 
