@@ -3,6 +3,10 @@ use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Quit,
+    /// Esc: closes the update prompt when it's up, quits otherwise.
+    Back,
+    /// Enter: accepts the update prompt.
+    Confirm,
     TogglePause,
     Next,
     Prev,
@@ -27,7 +31,8 @@ pub fn on_event(event: Event) -> Option<Action> {
         };
     }
     let action = match key.code {
-        KeyCode::Esc => Some(Action::Quit),
+        KeyCode::Esc => Some(Action::Back),
+        KeyCode::Enter => Some(Action::Confirm),
         KeyCode::Left => Some(Action::Prev),
         KeyCode::Right => Some(Action::Next),
         KeyCode::BackTab => Some(Action::Prev),
@@ -76,7 +81,8 @@ mod tests {
         let cases = [
             (press(KeyCode::Char('q')), Some(Action::Quit)),
             (press(KeyCode::Char('Q')), Some(Action::Quit)),
-            (press(KeyCode::Esc), Some(Action::Quit)),
+            (press(KeyCode::Esc), Some(Action::Back)),
+            (press(KeyCode::Enter), Some(Action::Confirm)),
             (
                 key(
                     KeyCode::Char('c'),

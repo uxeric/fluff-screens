@@ -15,6 +15,10 @@ pub struct App {
     playing: bool,
     hint: bool,
     shuffle: Option<Shuffle>,
+    /// `(installed, available)` while the update prompt is up.
+    update: Option<(String, String)>,
+    /// Set when the viewer accepts the update; the loop ends so it can run.
+    restart_for_update: bool,
 }
 
 /// Plays the scenes in random order, a new one every `SHUFFLE_SECONDS`.
@@ -59,6 +63,8 @@ impl App {
             playing: true,
             hint: true,
             shuffle: None,
+            update: None,
+            restart_for_update: false,
         }
     }
 
@@ -108,6 +114,24 @@ impl App {
         self.shuffle.is_some()
     }
 
+    /// Puts up the update prompt: `installed` is running, `available` is on GitHub.
+    pub fn offer_update(&mut self, installed: String, available: String) {
+        self.update = Some((installed, available));
+    }
+
+    #[must_use]
+    pub fn update(&self) -> Option<(&str, &str)> {
+        self.update
+            .as_ref()
+            .map(|(installed, available)| (installed.as_str(), available.as_str()))
+    }
+
+    /// The viewer took the update: install it and restart once the terminal is back.
+    #[must_use]
+    pub fn wants_update(&self) -> bool {
+        self.restart_for_update
+    }
+
     /// One frame. A paused scene stays on the frame it paused on, and shuffle waits with it.
     pub fn advance(&mut self) {
         if !self.playing {
@@ -133,6 +157,16 @@ impl App {
     pub fn apply(&mut self, action: Action) -> bool {
         match action {
             Action::Quit => false,
+            Action::Back if self.update.is_some() => {
+                self.update = None;
+                true
+            }
+            Action::Back => false,
+            Action::Confirm if self.update.is_some() => {
+                self.restart_for_update = true;
+                false
+            }
+            Action::Confirm => true,
             Action::TogglePause => {
                 self.playing = !self.playing;
                 true
@@ -247,6 +281,32 @@ mod tests {
         } else {
             assert_eq!(shuffled.age(), 0, "the shuffle restarts the clock");
         }
+    }
+
+    #[test]
+    fn the_update_prompt_takes_enter_and_esc_and_the_scene_plays_on() {
+        let mut app = App::new(Screen::Skull);
+        assert!(
+            app.apply(Action::Confirm),
+            "enter does nothing without a prompt"
+        );
+        assert!(!app.wants_update());
+
+        app.offer_update("df4f736".into(), "6159bba".into());
+        assert_eq!(app.update(), Some(("df4f736", "6159bba")));
+        app.advance();
+        assert_eq!(app.tick(), 1, "the scene keeps playing under the prompt");
+        assert!(app.apply(Action::Back), "esc closes the prompt");
+        assert_eq!(app.update(), None);
+        assert!(!app.apply(Action::Back), "with no prompt, esc quits");
+
+        let mut app = App::new(Screen::Skull);
+        app.offer_update("df4f736".into(), "6159bba".into());
+        assert!(
+            !app.apply(Action::Confirm),
+            "enter ends the loop to install"
+        );
+        assert!(app.wants_update());
     }
 
     #[test]

@@ -6,5 +6,6 @@ pub mod screens;
 pub mod state;
 pub mod theme;
 pub mod ui;
+pub mod update;
 
 pub use screens::Screen;

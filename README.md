@@ -41,7 +41,7 @@ curl -fsSL https://raw.githubusercontent.com/uxeric/fluff-screens/HEAD/install.s
 
 - It builds `fluff` from source into `~/.local/bin/fluff`, no root needed, and offers to install Rust if you don't have it.
 - On Omarchy it adds `fluff` to the app launcher.
-- Run the same line again to update. It rebuilds only when there's something new; `--force` rebuilds anyway.
+- When there's a newer version on GitHub, `fluff` offers it as it starts: <kbd>Enter</kbd> updates and restarts, <kbd>Esc</kbd> closes the offer. `fluff --update` updates any time, and so does running the same line again. It rebuilds only when there's something new; `--force` rebuilds anyway.
 - From a checkout, `./install.sh` builds that checkout instead of downloading.
 - `./install.sh --uninstall` removes it, and `./install.sh --help` lists the settings.
 
@@ -53,6 +53,7 @@ fluff fleet        # one scene, and it stays
 fluff --list       # the scene names
 fluff --help       # all of the above, plus the keys
 fluff --version    # what you have installed
+fluff --update     # download and install the latest version
 ```
 
 A scene you pick with the arrow keys gets its full 45 seconds before the shuffle moves on. Pause, and the shuffle waits with you.
@@ -133,6 +134,7 @@ cargo test
 | `src/ui.rs` | Scene, then the hint row |
 | `src/screens/` | One module per scene. `Screen::ALL` is what the shuffle draws from |
 | `src/theme.rs` | Hint colours from the Omarchy theme. Scene art does not read it |
+| `src/update.rs` | The check for a newer version, and the update and restart |
 | `install.sh` | Build and install, update, uninstall |
 | `tools/look.py` | Rasterize a frame dump |
 | `tools/readme_svg.py` | Build the animated hero above from frame dumps |
@@ -159,12 +161,14 @@ python3 tools/readme_svg.py /tmp/fluff-hero assets/readme/hero.svg
 | Variable | Does |
 |---|---|
 | `FLUFF_LEGACY_KEYS=1` | Skips the kitty keyboard protocol. Unset, fluff uses it when the terminal supports it |
+| `FLUFF_NO_UPDATE_CHECK=1` | Skips the check for a newer version on GitHub |
 
 | Symptom | Meaning | Fix |
 |---|---|---|
 | `fluff: not a terminal` | stdout is not a tty | Run it in a terminal |
 | The hint colours are the built-in grey | `~/.local/state/omarchy/current/theme/colors.toml` is missing or has no `#rrggbb` foreground | The scene still draws. The hint falls back |
 | A key fires twice | The kitty protocol is reporting releases | `FLUFF_LEGACY_KEYS=1`, or keep the default, which ignores releases |
+| No update offer after a push | `~/.local/share/fluff/installed-rev` is missing: the install was built from a checkout with uncommitted changes, so there's no commit to compare | Install once from a clean checkout or with the curl line |
 | `cargo build --locked` fails after a version bump | `Cargo.lock` is stale | Build once without `--locked` so the lockfile follows, and keep both |
 
 </details>

@@ -9,6 +9,8 @@ pub enum Command {
     List,
     Help,
     Version,
+    /// Download and install the latest version.
+    Update,
 }
 
 pub const HELP: &str = "\
@@ -20,6 +22,7 @@ Usage:
   fluff --list       list the scenes
   fluff --help       show this help
   fluff --version    show the installed version
+  fluff --update     download and install the latest version
 
 Keys:
   q, esc, ctrl-c     quit
@@ -31,10 +34,12 @@ Keys:
 A scene you pick with the arrow keys plays its full 45 seconds before the
 shuffle moves on. Paused, fluff uses no CPU and the shuffle waits.
 
-To update, run the installer again: ./install.sh in the source folder.
+When there's a newer version on GitHub, fluff offers it as it starts:
+enter updates and restarts, esc closes the offer.
 
 Environment:
-  FLUFF_LEGACY_KEYS=1    skip the kitty keyboard protocol
+  FLUFF_LEGACY_KEYS=1        skip the kitty keyboard protocol
+  FLUFF_NO_UPDATE_CHECK=1    don't check GitHub for a newer version
 ";
 
 /// `args` is the process arguments without argv0.
@@ -44,6 +49,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         [flag] if flag == "--help" || flag == "-h" => Ok(Command::Help),
         [flag] if flag == "--version" || flag == "-V" => Ok(Command::Version),
         [flag] if flag == "--list" || flag == "-l" => Ok(Command::List),
+        [flag] if flag == "--update" => Ok(Command::Update),
         [name] if !name.starts_with('-') => Screen::parse(name)
             .map(Command::Launch)
             .ok_or_else(|| format!("unknown scene `{name}` (fluff --list shows them)")),

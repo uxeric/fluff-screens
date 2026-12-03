@@ -1,7 +1,7 @@
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 
 use crate::state::App;
 use crate::theme;
@@ -21,6 +21,81 @@ pub fn render(frame: &mut Frame, app: &App) {
         .paint(frame.buffer_mut(), picture, app.tick(), app.age());
     if hint {
         paint_hint(frame.buffer_mut(), area, app);
+    }
+    if let Some((installed, available)) = app.update() {
+        paint_update(frame.buffer_mut(), picture, installed, available);
+    }
+}
+
+/// The update offer, a small box over the middle of the scene. The scene plays on
+/// around it. On a screen too small for the box, one line says the same.
+fn paint_update(buf: &mut Buffer, area: Rect, installed: &str, available: &str) {
+    let pal = theme::pal();
+    let text = Style::new().fg(pal.text);
+    let ghost = Style::new().fg(pal.ghost);
+    let key = text.add_modifier(Modifier::BOLD);
+    let lines: [Vec<(&str, Style)>; 3] = [
+        vec![("A new version of fluff is ready.", text)],
+        vec![(installed, ghost), ("  ━━▶  ", key), (available, key)],
+        vec![
+            ("enter", key),
+            (" update and restart", ghost),
+            ("    esc", key),
+            (" keep watching", ghost),
+        ],
+    ];
+    let span_width = |line: &[(&str, Style)]| -> u16 {
+        let count: usize = line.iter().map(|(text, _)| text.chars().count()).sum();
+        u16::try_from(count).unwrap_or(u16::MAX)
+    };
+    let widest = lines.iter().map(|line| span_width(line)).max().unwrap_or(0);
+    let width = widest.saturating_add(8);
+    let height = 8;
+    if area.width < width || area.height < height {
+        let y = area.y + area.height / 2;
+        clear(buf, Rect::new(area.x, y, area.width, 1.min(area.height)));
+        let short = format!("fluff {available} is ready: enter updates, esc closes");
+        put(buf, area.x, area.x + area.width, y, &short, text);
+        return;
+    }
+    let rect = Rect::new(
+        area.x + (area.width - width) / 2,
+        area.y + (area.height - height) / 2,
+        width,
+        height,
+    );
+    clear(buf, rect);
+    let right = rect.x + rect.width - 1;
+    let bottom = rect.y + rect.height - 1;
+    for x in rect.x..=right {
+        let (top, low) = match x {
+            _ if x == rect.x => ('╭', '╰'),
+            _ if x == right => ('╮', '╯'),
+            _ => ('─', '─'),
+        };
+        buf[(x, rect.y)].set_style(ghost).set_char(top);
+        buf[(x, bottom)].set_style(ghost).set_char(low);
+    }
+    for y in rect.y + 1..bottom {
+        buf[(rect.x, y)].set_style(ghost).set_char('│');
+        buf[(right, y)].set_style(ghost).set_char('│');
+    }
+    put(buf, rect.x + 2, right, rect.y, " update ", key);
+    for (line, y) in lines.iter().zip([rect.y + 2, rect.y + 3, rect.y + 5]) {
+        let mut x = rect.x + (rect.width - span_width(line)) / 2;
+        for (text, style) in line {
+            put(buf, x, right, y, text, *style);
+            x = x.saturating_add(u16::try_from(text.chars().count()).unwrap_or(0));
+        }
+    }
+}
+
+/// Blanks cells to the terminal's own background.
+fn clear(buf: &mut Buffer, rect: Rect) {
+    for y in rect.y..rect.y + rect.height {
+        for x in rect.x..rect.x + rect.width {
+            buf[(x, y)].reset();
+        }
     }
 }
 
@@ -456,6 +531,27 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_update_prompt_shows_both_versions_over_the_scene() {
+        for (width, height) in [(80, 24), (160, 50)] {
+            let mut app = App::new(Screen::Skull);
+            app.offer_update("df4f736".into(), "6159bba".into());
+            let terminal = draw(&app, width, height);
+            let text = screen_text(&terminal);
+            assert!(text.contains("A new version of fluff is ready."), "{text}");
+            assert!(text.contains("df4f736  ━━▶  6159bba"), "{text}");
+            assert!(text.contains("enter update and restart"), "{text}");
+            assert!(red_cells(&terminal) > 40, "the scene still shows around it");
+        }
+        let mut app = App::new(Screen::Fleet);
+        app.offer_update("df4f736".into(), "6159bba".into());
+        let tiny = screen_text(&draw(&app, 40, 10));
+        assert!(tiny.contains("6159bba is ready"), "{tiny}");
+        for (width, height) in [(1, 1), (3, 2), (12, 4)] {
+            draw(&app, width, height);
         }
     }
 
