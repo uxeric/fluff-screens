@@ -558,6 +558,69 @@ mod tests {
     }
 
     #[test]
+    fn the_pipeline_beams_run_from_the_top_row_to_the_bottom_row() {
+        let beam = |terminal: &Terminal<TestBackend>, x: u16, y: u16| {
+            let cell = cell(terminal, x, y);
+            matches!(cell.symbol(), "┃" | "│")
+                && matches!(cell.fg, Color::Rgb(r, g, b) if r > 220 && g > 240 && b > 150)
+        };
+        for (width, height) in [(80, 24), (160, 50), (200, 60)] {
+            let terminal = draw(&aged(Screen::Pipeline, 520), width, height);
+            let bottom = height - 2;
+            let full: Vec<u16> = (0..width)
+                .filter(|x| beam(&terminal, *x, 0) && beam(&terminal, *x, bottom))
+                .collect();
+            assert!(
+                full.len() >= 3,
+                "{width}x{height}: beams touching both ends at {full:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_pipeline_traces_a_contaminant_then_purges_and_its_text_stays_clean() {
+        let calm = draw(&aged(Screen::Pipeline, 520), 160, 50);
+        assert!(
+            row_text(&calm, 1).contains("CERTIFIED AND SAFE STATUS: NOMINAL"),
+            "the ghost got into the text: {}",
+            row_text(&calm, 1)
+        );
+        let text = screen_text(&calm);
+        assert!(text.contains("FLOW") && text.contains("V-03"), "{text}");
+        let flowing = draw(&aged(Screen::Pipeline, 530), 160, 50);
+        assert_ne!(
+            screen_text(&calm),
+            screen_text(&flowing),
+            "the pipes stood still"
+        );
+
+        let found = screen_text(&draw(&aged(Screen::Pipeline, 940), 160, 50));
+        assert!(found.contains("CONTAMINANT AT IN-"), "{found}");
+        let isolated = screen_text(&draw(&aged(Screen::Pipeline, 1160), 160, 50));
+        assert!(isolated.contains("GATE V-03  SHUT"), "{isolated}");
+        let settled = screen_text(&draw(&aged(Screen::Pipeline, 1310), 160, 50));
+        assert!(settled.contains("FLOW RESTORED"), "{settled}");
+    }
+
+    #[test]
+    fn a_traced_contaminant_closes_on_the_gate_and_stops_there() {
+        let to_gate = |age: u64| -> u32 {
+            let text = screen_text(&draw(&aged(Screen::Pipeline, age), 160, 50));
+            let end = text
+                .find(" M TO V-03")
+                .expect("the status counts down to the gate");
+            let start = text[..end].rfind(' ').map_or(0, |space| space + 1);
+            text[start..end].parse().expect("a distance")
+        };
+        let (early, later, arrived) = (to_gate(1000), to_gate(1080), to_gate(1139));
+        assert!(
+            early > later && later > arrived,
+            "{early}, {later}, {arrived}"
+        );
+        assert!(arrived <= 1, "it stopped {arrived} short of the gate");
+    }
+
+    #[test]
     fn every_scene_draws_at_any_size() {
         let ages = [0, 5, 40, 160, 600, 1000, 1290, 3170];
         for screen in Screen::ALL {

@@ -25,6 +25,7 @@ The project is `fluff-screens`, the command is `fluff`. Type it, lean back, don'
 + [ ok ] it laughs about it afterwards
 + [ ok ] a cab fleet's maintenance terminal that never stops logging
 + [ ok ] an amber market terminal that panics now and then
++ [ ok ] a double-exposed water plant that traces a contaminant to a valve
 + [ ok ] shuffles scenes, a new one every 45 seconds
 + [ ok ] paused, it uses no CPU
 + [ ok ] leaves your terminal background alone
@@ -105,6 +106,17 @@ About 20 seconds in, and every 50 seconds after, the market panics. The bars cas
 
 </details>
 
+<details>
+<summary><b>pipeline</b></summary>
+
+A water plant's control wall on lime phosphor, double-exposed: everything is drawn twice, the picture and a dim copy of it a little out of register. Three bright beams run from the top row of the screen to the bottom one. Intake lines come in off the left edge through their filters and gather into a network that runs from an inlet bus down through eight valves to an outlet.
+
+Fluid pulses through every open pipe. Valves close now and then for maintenance, and everything downstream of a closed valve goes dark. The scene comes up like a signal being acquired: the copy starts far off and slides into register while the pipes fill from the left edge.
+
+About 15 seconds in, and every 40 seconds after, a contamination trace. A reticle drops from the edges of the screen onto one intake's filter and locks on, then follows the contaminant through the pipes, with a callout reading out what it found. The contaminant leaves a lit trail behind it. V-03 slams shut in front of it, the picture tears out of register, and a purge sweep crosses the screen, washing the trail away and snapping everything back into place.
+
+</details>
+
 <img src="assets/readme/divider.svg" width="100%" alt="">
 
 ## FAQ
@@ -144,7 +156,7 @@ cargo test
 | `src/state.rs` | Which scene, the shuffle, the clock, pause, the hint |
 | `src/keys.rs` | Keys to actions |
 | `src/ui.rs` | Scene, then the hint row |
-| `src/screens/` | One module per scene. `Screen::ALL` is what the shuffle draws from. `kit.rs` holds the canvas and colour helpers fleet and market share |
+| `src/screens/` | One module per scene. `Screen::ALL` is what the shuffle draws from. `kit.rs` holds the canvas and colour helpers fleet, market and pipeline share |
 | `src/theme.rs` | Hint colours from the Omarchy theme. Scene art does not read it |
 | `src/update.rs` | The check for a newer version, and the update and restart |
 | `install.sh` | Build and install, update, uninstall |
@@ -160,7 +172,7 @@ FLUFF_LOOK=/tmp/fluff-look cargo test --lib look_frames -- --ignored
 python3 tools/look.py /tmp/fluff-look
 ```
 
-`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row, and `FLUFF_LOOK_SCREEN=fleet` picks the scene (default skull). The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. In fleet, the power-on runs to tick 150, then analysis to 450, calculation to 990, transfer to 1230, and the slab to 1380, when the procedure starts over. In market, the first range change is at tick 720 and the first warning runs from tick 1260 to 1680: the cascade to 1308, the letters to 1620, then the regrowth. The next warning starts 3000 ticks after the last one did. The clock and dates come from your system clock, so they differ from run to run. `examples/skull.mp4` is the reference the skull was drawn from.
+`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row, and `FLUFF_LOOK_SCREEN=fleet` picks the scene (default skull). The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. In fleet, the power-on runs to tick 150, then analysis to 450, calculation to 990, transfer to 1230, and the slab to 1380, when the procedure starts over. In market, the first range change is at tick 720 and the first warning runs from tick 1260 to 1680: the cascade to 1308, the letters to 1620, then the regrowth. The next warning starts 3000 ticks after the last one did. The clock and dates come from your system clock, so they differ from run to run. In pipeline, the first trace runs from tick 900 to 1340: the reticle drops and locks on to 980, follows the contaminant to V-03 until 1140, the picture tears to 1210, the purge sweeps to 1290, then it settles. The next trace starts 2400 ticks after the last one did. `examples/skull.mp4` is the reference the skull was drawn from.
 
 To rebuild the hero image:
 

@@ -1,6 +1,7 @@
 mod fleet;
 mod kit;
 mod market;
+mod pipeline;
 mod skull;
 
 use ratatui::buffer::Buffer;
@@ -12,16 +13,23 @@ pub enum Screen {
     Skull,
     Fleet,
     Market,
+    Pipeline,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 3] = [Screen::Skull, Screen::Fleet, Screen::Market];
+    pub const ALL: [Screen; 4] = [
+        Screen::Skull,
+        Screen::Fleet,
+        Screen::Market,
+        Screen::Pipeline,
+    ];
 
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "skull" => Some(Self::Skull),
             "fleet" => Some(Self::Fleet),
             "market" => Some(Self::Market),
+            "pipeline" => Some(Self::Pipeline),
             _ => None,
         }
     }
@@ -32,6 +40,7 @@ impl Screen {
             Self::Skull => "skull",
             Self::Fleet => "fleet",
             Self::Market => "market",
+            Self::Pipeline => "pipeline",
         }
     }
 
@@ -56,6 +65,7 @@ impl Screen {
             Self::Skull => 0,
             Self::Fleet => 1,
             Self::Market => 2,
+            Self::Pipeline => 3,
         }
     }
 
@@ -65,6 +75,7 @@ impl Screen {
             Self::Skull => skull::paint(buf, area, tick),
             Self::Fleet => fleet::paint(buf, area, age),
             Self::Market => market::paint(buf, area, age),
+            Self::Pipeline => pipeline::paint(buf, area, age),
         }
     }
 }
