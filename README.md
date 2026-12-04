@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/readme/hero.svg" width="100%" alt="fluff playing the skull: a red scanline hologram with three glowing eyes and long drips. A glitch beam flickers across it, then the skull lunges forward over a red flood.">
+<img src="assets/readme/hero.svg" width="100%" alt="fluff playing the store: a cyan storefront terminal with category tiles of barcodes. A beam reads one tile, a dialog grows out of it asking the customer to confirm their account, scans their retina, and confirms it.">
 
 # fluff - Full-Screen Terminal Scenes
 
@@ -253,8 +253,8 @@ python3 tools/look.py /tmp/fluff-look
 To rebuild the hero image:
 
 ```sh
-FLUFF_LOOK=/tmp/fluff-hero FLUFF_LOOK_SIZE=110x32 FLUFF_LOOK_TICKS=0,105,3152 \
-    cargo test --lib look_frames -- --ignored
+FLUFF_LOOK=/tmp/fluff-hero FLUFF_LOOK_SCREEN=store FLUFF_LOOK_SIZE=110x32 \
+    FLUFF_LOOK_TICKS=400,700,1000,1300 cargo test --lib look_frames -- --ignored
 python3 tools/readme_svg.py /tmp/fluff-hero assets/readme/hero.svg
 ```
 
