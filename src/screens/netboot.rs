@@ -34,7 +34,7 @@ const AMBER: Rgb = (255, 184, 72);
 /// Type on a lit key.
 const SOOT: Rgb = (4, 16, 18);
 
-const WORD: &str = "ARMATURE";
+const WORD: &str = "NETBOOT";
 const SERVER: &str = "10.0.6.2";
 
 /// The power-on: the tube opens and the frames trace in.

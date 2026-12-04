@@ -133,7 +133,7 @@ It cleans one credit chip after another. A tainted chip slides into the slot sta
 <details>
 <summary><b>netboot</b></summary>
 
-A generator unit's console booting over the network, on cyan glass. The left side holds two panes of figures: the memory the boot image is written into, and the socket it arrives on. On the right, a slanted ARMATURE wordmark sits over a band of throughput bars, with the boot log and a ledger of packets under them. Function keys run along the bottom.
+A generator unit's console booting over the network, on cyan glass. The left side holds two panes of figures: the memory the boot image is written into, and the socket it arrives on. On the right, a slanted NETBOOT wordmark sits over a band of throughput bars, with the boot log and a ledger of packets under them. Function keys run along the bottom.
 
 The tube opens as a bright line. The console finds a server and pulls its image down block by block, drawn as hash marks under LOADING, while the memory pane fills row by row. Partway through, the transfer stalls: the bars flatline, timeouts pile up as amber Ts, the wordmark tears, and the corner note says there's an issue with loading content. F6 presses itself, the lost blocks are fetched again, and the load finishes. A checksum sweep runs down the memory pane, marking each row OK, the kernel starts, and the log collapses like a tube switching off before the next image.
 
