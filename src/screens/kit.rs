@@ -163,3 +163,112 @@ pub(crate) fn hash(x: i32, y: i32, n: u32) -> u32 {
 pub(crate) fn hash01(x: i32, y: i32, n: u32) -> f32 {
     (hash(x, y, n) & 0xFFFF) as f32 / 65535.0
 }
+
+/// A box in scene cells.
+#[derive(Clone, Copy)]
+pub(crate) struct Bx {
+    pub(crate) x: i32,
+    pub(crate) y: i32,
+    pub(crate) w: i32,
+    pub(crate) h: i32,
+}
+
+impl Bx {
+    pub(crate) fn right(self) -> i32 {
+        self.x + self.w - 1
+    }
+
+    pub(crate) fn bottom(self) -> i32 {
+        self.y + self.h - 1
+    }
+}
+
+/// A frame that traces itself in from its top-left corner as `reveal` goes 0 to 1.
+pub(crate) fn frame(c: &mut Canvas, b: Bx, fg: Rgb, reveal: f32) {
+    if b.w < 2 || b.h < 2 {
+        return;
+    }
+    let mut cells: Vec<(i32, i32, char)> = Vec::new();
+    for x in b.x..=b.right() {
+        cells.push((x, b.y, '─'));
+    }
+    for y in b.y..=b.bottom() {
+        cells.push((b.right(), y, '│'));
+    }
+    for x in (b.x..=b.right()).rev() {
+        cells.push((x, b.bottom(), '─'));
+    }
+    for y in (b.y..=b.bottom()).rev() {
+        cells.push((b.x, y, '│'));
+    }
+    let shown = (cells.len() as f32 * reveal) as usize;
+    for &(x, y, ch) in cells.iter().take(shown) {
+        let ch = match (x == b.x, x == b.right(), y == b.y, y == b.bottom()) {
+            (true, _, true, _) => '┌',
+            (_, true, true, _) => '┐',
+            (true, _, _, true) => '└',
+            (_, true, _, true) => '┘',
+            _ => ch,
+        };
+        c.put(x, y, ch, fg);
+    }
+}
+
+/// 5x7 capitals for outlined titles, one row a byte, the leftmost pixel the
+/// high bit of five. Only the letters some title spells.
+pub(crate) fn glyph(ch: char) -> Option<[u8; 7]> {
+    Some(match ch {
+        'A' => [
+            0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
+        ],
+        'B' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110,
+        ],
+        'C' => [
+            0b01111, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b01111,
+        ],
+        'D' => [
+            0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110,
+        ],
+        'E' => [
+            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111,
+        ],
+        'G' => [
+            0b01111, 0b10000, 0b10000, 0b10011, 0b10001, 0b10001, 0b01111,
+        ],
+        'I' => [
+            0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+        ],
+        'K' => [
+            0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001,
+        ],
+        'L' => [
+            0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111,
+        ],
+        'M' => [
+            0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001,
+        ],
+        'N' => [
+            0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001,
+        ],
+        'Q' => [
+            0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101,
+        ],
+        'R' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001,
+        ],
+        'S' => [
+            0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110,
+        ],
+        'T' => [
+            0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        'U' => [
+            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        'W' => [
+            0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001,
+        ],
+        _ => return None,
+    })
+}

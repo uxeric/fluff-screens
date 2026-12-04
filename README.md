@@ -130,6 +130,15 @@ It cleans one credit chip after another. A tainted chip slides into the slot sta
 
 </details>
 
+<details>
+<summary><b>netboot</b></summary>
+
+A generator unit's console booting over the network, on cyan glass. The left side holds two panes of figures: the memory the boot image is written into, and the socket it arrives on. On the right, a slanted ARMATURE wordmark sits over a band of throughput bars, with the boot log and a ledger of packets under them. Function keys run along the bottom.
+
+The tube opens as a bright line. The console finds a server and pulls its image down block by block, drawn as hash marks under LOADING, while the memory pane fills row by row. Partway through, the transfer stalls: the bars flatline, timeouts pile up as amber Ts, the wordmark tears, and the corner note says there's an issue with loading content. F6 presses itself, the lost blocks are fetched again, and the load finishes. A checksum sweep runs down the memory pane, marking each row OK, the kernel starts, and the log collapses like a tube switching off before the next image.
+
+</details>
+
 <img src="assets/readme/divider.svg" width="100%" alt="">
 
 ## FAQ
@@ -169,7 +178,7 @@ cargo test
 | `src/state.rs` | Which scene, the shuffle, the clock, pause, the hint |
 | `src/keys.rs` | Keys to actions |
 | `src/ui.rs` | Scene, then the hint row |
-| `src/screens/` | One module per scene. `Screen::ALL` is what the shuffle draws from. `kit.rs` holds the canvas and colour helpers fleet, market and pipeline share |
+| `src/screens/` | One module per scene. `Screen::ALL` is what the shuffle draws from. `kit.rs` holds the canvas, colour helpers, frames and title font the scenes share |
 | `src/theme.rs` | Hint colours from the Omarchy theme. Scene art does not read it |
 | `src/update.rs` | The check for a newer version, and the update and restart |
 | `install.sh` | Build and install, update, uninstall |
@@ -185,7 +194,7 @@ FLUFF_LOOK=/tmp/fluff-look cargo test --lib look_frames -- --ignored
 python3 tools/look.py /tmp/fluff-look
 ```
 
-`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row, and `FLUFF_LOOK_SCREEN=fleet` picks the scene (default skull). The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. In fleet, the power-on runs to tick 150, then analysis to 450, calculation to 990, transfer to 1230, and the slab to 1380, when the procedure starts over. In market, the first range change is at tick 720 and the first warning runs from tick 1260 to 1680: the cascade to 1308, the letters to 1620, then the regrowth. The next warning starts 3000 ticks after the last one did. The clock and dates come from your system clock, so they differ from run to run. In pipeline, the first trace runs from tick 900 to 1340: the reticle drops and locks on to 980, follows the contaminant to V-03 until 1140, the picture tears to 1210, the purge sweeps to 1290, then it settles. The next trace starts 2400 ticks after the last one did. In quarantine, the boot runs to tick 120, and each chip takes 1500 ticks from there: it arrives over 90, the six passes take 100 each until 690, the dialog opens by 710, OK presses at 1050, the dialog closes by 1076, and the chip leaves from 1420. `examples/skull.mp4` is the reference the skull was drawn from.
+`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row, and `FLUFF_LOOK_SCREEN=fleet` picks the scene (default skull). The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. In fleet, the power-on runs to tick 150, then analysis to 450, calculation to 990, transfer to 1230, and the slab to 1380, when the procedure starts over. In market, the first range change is at tick 720 and the first warning runs from tick 1260 to 1680: the cascade to 1308, the letters to 1620, then the regrowth. The next warning starts 3000 ticks after the last one did. The clock and dates come from your system clock, so they differ from run to run. In pipeline, the first trace runs from tick 900 to 1340: the reticle drops and locks on to 980, follows the contaminant to V-03 until 1140, the picture tears to 1210, the purge sweeps to 1290, then it settles. The next trace starts 2400 ticks after the last one did. In quarantine, the boot runs to tick 120, and each chip takes 1500 ticks from there: it arrives over 90, the six passes take 100 each until 690, the dialog opens by 710, OK presses at 1050, the dialog closes by 1076, and the chip leaves from 1420. In netboot, the power-on runs to tick 90, and each image takes 1560 ticks from there: the transfer runs from 140 to 900 with a stall partway (where depends on the image and the screen size; at 160x50 the first runs from tick 500 to 660, F6 pressing at 600), the checksum sweep runs from 1040 to 1200, and the log switches off from 1400 to 1440. `examples/skull.mp4` is the reference the skull was drawn from.
 
 To rebuild the hero image:
 

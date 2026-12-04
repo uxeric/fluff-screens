@@ -16,7 +16,9 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
-use super::kit::{Canvas, Rgb, hash, hash01, mix, ramp, recolor, shift_row, typed};
+use super::kit::{
+    Bx, Canvas, Rgb, frame, glyph, hash, hash01, mix, ramp, recolor, shift_row, typed,
+};
 
 /// The title, the scan head, the dialog's header bar.
 const ICE: Rgb = (214, 236, 255);
@@ -158,24 +160,6 @@ impl Credit {
 
 // ---------------------------------------------------------------- layout
 
-#[derive(Clone, Copy)]
-struct Bx {
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
-}
-
-impl Bx {
-    fn right(self) -> i32 {
-        self.x + self.w - 1
-    }
-
-    fn bottom(self) -> i32 {
-        self.y + self.h - 1
-    }
-}
-
 struct Layout {
     w: i32,
     h: i32,
@@ -239,37 +223,6 @@ impl Layout {
             });
         }
         layout
-    }
-}
-
-/// A frame that traces itself in from its top-left corner as `reveal` goes 0 to 1.
-fn frame(c: &mut Canvas, b: Bx, fg: Rgb, reveal: f32) {
-    if b.w < 2 || b.h < 2 {
-        return;
-    }
-    let mut cells: Vec<(i32, i32, char)> = Vec::new();
-    for x in b.x..=b.right() {
-        cells.push((x, b.y, '─'));
-    }
-    for y in b.y..=b.bottom() {
-        cells.push((b.right(), y, '│'));
-    }
-    for x in (b.x..=b.right()).rev() {
-        cells.push((x, b.bottom(), '─'));
-    }
-    for y in (b.y..=b.bottom()).rev() {
-        cells.push((b.x, y, '│'));
-    }
-    let shown = (cells.len() as f32 * reveal) as usize;
-    for &(x, y, ch) in cells.iter().take(shown) {
-        let ch = match (x == b.x, x == b.right(), y == b.y, y == b.bottom()) {
-            (true, _, true, _) => '┌',
-            (_, true, true, _) => '┐',
-            (true, _, _, true) => '└',
-            (_, true, _, true) => '┘',
-            _ => ch,
-        };
-        c.put(x, y, ch, fg);
     }
 }
 
@@ -590,58 +543,6 @@ fn kernel_log(c: &mut Canvas, b: Bx, age: u64) {
 
 // ---------------------------------------------------------------- the title and the scan band
 
-/// 5x7 capitals for the title, drawn as outlines.
-const FONT: [(char, [u8; 7]); 8] = [
-    (
-        'Q',
-        [
-            0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101,
-        ],
-    ),
-    (
-        'U',
-        [
-            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
-        ],
-    ),
-    (
-        'A',
-        [
-            0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
-        ],
-    ),
-    (
-        'R',
-        [
-            0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001,
-        ],
-    ),
-    (
-        'N',
-        [
-            0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001,
-        ],
-    ),
-    (
-        'T',
-        [
-            0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
-        ],
-    ),
-    (
-        'I',
-        [
-            0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
-        ],
-    ),
-    (
-        'E',
-        [
-            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111,
-        ],
-    ),
-];
-
 /// Each letter is the ring of pixels just outside its strokes, 7 by 9, set 8
 /// columns apart, or 7 where room is short.
 const TITLE_ROWS: i32 = 5;
@@ -649,10 +550,7 @@ const TITLE_ROWS: i32 = 5;
 /// The title in outline, etched in left to right on the way in, with a bright
 /// head where the etch is. Returns the columns it took.
 fn title(c: &mut Canvas, x: i32, y: i32, word: &str, pitch: i32, age: u64) -> i32 {
-    let glyphs: Vec<[u8; 7]> = word
-        .chars()
-        .filter_map(|ch| FONT.iter().find(|(k, _)| *k == ch).map(|(_, g)| *g))
-        .collect();
+    let glyphs: Vec<[u8; 7]> = word.chars().filter_map(glyph).collect();
     let width = glyphs.len() as i32 * pitch;
     let stroke = |px: i32, py: i32| -> bool {
         // Pixel coordinates within the word: each letter sits one pixel in.

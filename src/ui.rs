@@ -642,6 +642,45 @@ mod tests {
     }
 
     #[test]
+    fn netboot_stalls_recovers_then_boots_and_switches_off() {
+        // The power-on runs to 90; each image's cycle counts from there.
+        let mut app = App::new(Screen::Netboot);
+        let mut seen: Vec<(u64, String)> = Vec::new();
+        for age in 0..=90 + 1500 {
+            if age % 10 == 0 {
+                seen.push((age, screen_text(&draw(&app, 160, 50))));
+            }
+            app.advance();
+        }
+        let first = |needle: &str| {
+            seen.iter()
+                .find(|(_, text)| text.contains(needle))
+                .map(|(age, _)| *age)
+                .unwrap_or_else(|| panic!("never showed {needle}"))
+        };
+        let loading = first("loading content");
+        let issue = first("issue with loading content");
+        let refetch = first("NETCOR: RE-REQUESTING");
+        let done = first("DONE");
+        let verified = first("VERIFYING CHECKSUM ............ OK");
+        let kernel = first("STARTING KERNEL");
+        assert!(
+            loading < issue && issue < refetch && refetch < done,
+            "{loading} {issue} {refetch} {done}"
+        );
+        assert!(
+            done < verified && verified < kernel,
+            "{done} {verified} {kernel}"
+        );
+        let stalled = &seen.iter().find(|(age, _)| *age == issue).expect("seen").1;
+        assert!(stalled.contains("TIMEOUT ON BLOCK"), "{stalled}");
+        // After the kernel starts, the log switches off and waits.
+        let (_, last) = seen.last().expect("frames");
+        assert!(!last.contains("STARTING KERNEL"), "{last}");
+        assert!(last.contains("kernel running"), "{last}");
+    }
+
+    #[test]
     fn every_scene_draws_at_any_size() {
         let ages = [0, 5, 40, 160, 600, 1000, 1290, 3170];
         for screen in Screen::ALL {
