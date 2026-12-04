@@ -67,7 +67,7 @@ impl App {
             playing: true,
             hint: true,
             shuffle: None,
-            lineup: Screen::lineup(false),
+            lineup: Screen::lineup(true),
             update: None,
             restart_for_update: false,
         }
@@ -88,16 +88,16 @@ impl App {
         }
     }
 
-    /// Only the corporate scenes from here on. A darker scene already up gives
-    /// way to one of them.
+    /// Only the corporate scenes from here on, for the shuffle and the arrow
+    /// keys. A darker scene the shuffle picked gives way to one of them; one
+    /// asked for by name stays up until the viewer moves on.
     #[must_use]
     pub fn corporate_only(mut self) -> Self {
-        self.lineup = Screen::lineup(true);
-        if !self.screen.corporate() {
-            self.screen = match &mut self.shuffle {
-                Some(shuffle) => shuffle.pick(&self.lineup, None),
-                None => self.lineup[0],
-            };
+        self.lineup = Screen::lineup(false);
+        if let Some(shuffle) = &mut self.shuffle
+            && !self.screen.corporate()
+        {
+            self.screen = shuffle.pick(&self.lineup, None);
             self.age = 0;
         }
         self
@@ -222,7 +222,9 @@ impl App {
             .lineup
             .iter()
             .position(|screen| *screen == self.screen)
-            .map_or(0, |at| (at as isize + by).rem_euclid(len));
+            .map_or(if by > 0 { 0 } else { len - 1 }, |at| {
+                (at as isize + by).rem_euclid(len)
+            });
         self.screen = self.lineup[at as usize];
         self.restart_shuffle();
     }
@@ -368,9 +370,14 @@ mod tests {
             assert!(seen.iter().all(|screen| screen.corporate()), "{seen:?}");
         }
         let mut held = App::new(Screen::Skull).corporate_only();
-        assert!(held.screen().corporate(), "the skull gave way");
+        assert_eq!(held.screen(), Screen::Skull, "asked for by name, it plays");
         assert!(held.apply(Action::Next));
         assert!(held.screen().corporate());
+        assert!(held.apply(Action::Next));
+        assert!(
+            held.screen().corporate(),
+            "and the arrows don't bring it back"
+        );
         assert!(
             !App::new(Screen::Skull)
                 .lineup()

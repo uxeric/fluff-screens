@@ -615,6 +615,33 @@ mod tests {
     }
 
     #[test]
+    fn quarantine_scrubs_a_chip_then_says_so_and_moves_on() {
+        // The boot runs to 120; each chip's cycle counts from there.
+        let at = |t: u64| screen_text(&draw(&aged(Screen::Quarantine, 120 + t), 160, 50));
+        let arriving = at(150);
+        assert!(arriving.contains("QUARANTINED"), "{arriving}");
+        assert!(arriving.contains("SCRUBBING #"), "{arriving}");
+        assert!(!arriving.contains("Cleaning complete."), "{arriving}");
+        let done = at(800);
+        assert!(done.contains("Cleaning complete."), "{done}");
+        assert!(done.contains("OK") && done.contains("BACKLOG"), "{done}");
+        assert!(
+            !done.contains("QUARANTINED"),
+            "the clean chip lost its stamp"
+        );
+        let after = at(1200);
+        assert!(after.contains("CLEARED #"), "{after}");
+        assert!(!after.contains("Cleaning complete."), "the dialog closed");
+        for (width, height) in [(80, 24), (120, 36)] {
+            let small = screen_text(&draw(&aged(Screen::Quarantine, 120 + 800), width, height));
+            assert!(
+                small.contains("Cleaning complete."),
+                "{width}x{height}: {small}"
+            );
+        }
+    }
+
+    #[test]
     fn every_scene_draws_at_any_size() {
         let ages = [0, 5, 40, 160, 600, 1000, 1290, 3170];
         for screen in Screen::ALL {

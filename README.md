@@ -26,6 +26,7 @@ The project is `fluff-screens`, the command is `fluff`. Type it, lean back, don'
 + [ ok ] a cab fleet's maintenance terminal that never stops logging
 + [ ok ] an amber market terminal that panics now and then
 + [ ok ] a double-exposed water plant that traces a contaminant to a valve
++ [ ok ] an ice-blue terminal that scrubs tainted credit clean
 + [ ok ] shuffles scenes, a new one every 45 seconds
 + [ ok ] paused, it uses no CPU
 + [ ok ] leaves your terminal background alone
@@ -50,16 +51,16 @@ curl -fsSL https://raw.githubusercontent.com/uxeric/fluff-screens/HEAD/install.s
 ## Use
 
 ```sh
-fluff              # every scene in random order, a new one every 45 seconds
+fluff              # the scenes in random order, a new one every 45 seconds
+fluff --all        # the same, with the skull in the mix too
 fluff fleet        # one scene, and it stays
-fluff --corporate  # only the office-friendly scenes: no skull
 fluff --list       # the scene names
 fluff --help       # all of the above, plus the keys
 fluff --version    # what you have installed
 fluff --update     # download and install the latest version
 ```
 
-`--corporate` also works with a scene name and with `--list`, and the arrow keys stay among the corporate scenes. Set `FLUFF_CORPORATE=1` to have it every time.
+The shuffle and the arrow keys leave out the skull unless you add `--all`, or set `FLUFF_ALL=1` to have it every time. Naming it plays it either way: `fluff skull`.
 
 A scene you pick with the arrow keys gets its full 45 seconds before the shuffle moves on. Pause, and the shuffle waits with you.
 
@@ -120,17 +121,26 @@ About 15 seconds in, and every 40 seconds after, a contamination trace. A reticl
 
 </details>
 
+<details>
+<summary><b>quarantine</b></summary>
+
+A credit-cleaning terminal in ice blue. The title is etched in outline across the top over network boot lines and a band of dot noise. A kernel log scrolls up the left side under the credit slot, the scrub passes sit in the middle, and a drive spins on the right. Function keys run along the bottom.
+
+It cleans one credit chip after another. A tainted chip slides into the slot stamped QUARANTINED, its amount rolling like a slot machine. Six scrub passes run while the disc spins up and the scan head sweeps the dot band, leaving it calm behind; the digits lock in one by one. Then the screen dims, a dialog opens to say the credit is clean, OK presses itself, and the chip leaves for the next one.
+
+</details>
+
 <img src="assets/readme/divider.svg" width="100%" alt="">
 
 ## FAQ
 
 > [!NOTE]
 > **How do I add a scene?**<br>
-> A scene is one module in `src/screens/` and one line in `Screen::ALL`, and the shuffle picks it up from there. If it's dark enough to keep out of an office, say so in `Screen::corporate`. Each scene gets two clocks: ticks since launch, and ticks since it came up, for entrances.
+> A scene is one module in `src/screens/` and one line in `Screen::ALL`, and the shuffle picks it up from there. If it's dark enough to keep out of an office, say so in `Screen::corporate`, and it only plays with `--all` or by name. Each scene gets two clocks: ticks since launch, and ticks since it came up, for entrances.
 
 > [!WARNING]
 > **The skull got me.**<br>
-> That's the jump scare. It comes every 30 to 90 seconds, never in the first 25. To leave the skull out, run `fluff --corporate`, or set `FLUFF_CORPORATE=1`.
+> That's the jump scare. It comes every 30 to 90 seconds, never in the first 25. It's only in the shuffle with `fluff --all`, so leave that off and it stays away.
 
 > [!CAUTION]
 > **Is it safe to leave running?**<br>
@@ -175,7 +185,7 @@ FLUFF_LOOK=/tmp/fluff-look cargo test --lib look_frames -- --ignored
 python3 tools/look.py /tmp/fluff-look
 ```
 
-`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row, and `FLUFF_LOOK_SCREEN=fleet` picks the scene (default skull). The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. In fleet, the power-on runs to tick 150, then analysis to 450, calculation to 990, transfer to 1230, and the slab to 1380, when the procedure starts over. In market, the first range change is at tick 720 and the first warning runs from tick 1260 to 1680: the cascade to 1308, the letters to 1620, then the regrowth. The next warning starts 3000 ticks after the last one did. The clock and dates come from your system clock, so they differ from run to run. In pipeline, the first trace runs from tick 900 to 1340: the reticle drops and locks on to 980, follows the contaminant to V-03 until 1140, the picture tears to 1210, the purge sweeps to 1290, then it settles. The next trace starts 2400 ticks after the last one did. `examples/skull.mp4` is the reference the skull was drawn from.
+`FLUFF_LOOK_TICKS=0,105,480` picks which frames to dump, `FLUFF_LOOK_SIZE=110x32` sets their size (default 160x50) and hides the hint row, and `FLUFF_LOOK_SCREEN=fleet` picks the scene (default skull). The first glitch burst lands around tick 102, the first scare runs from tick 3134 to 3204, and the cackle after it from 3204 to 3354. The first chuckle starts at tick 651. In fleet, the power-on runs to tick 150, then analysis to 450, calculation to 990, transfer to 1230, and the slab to 1380, when the procedure starts over. In market, the first range change is at tick 720 and the first warning runs from tick 1260 to 1680: the cascade to 1308, the letters to 1620, then the regrowth. The next warning starts 3000 ticks after the last one did. The clock and dates come from your system clock, so they differ from run to run. In pipeline, the first trace runs from tick 900 to 1340: the reticle drops and locks on to 980, follows the contaminant to V-03 until 1140, the picture tears to 1210, the purge sweeps to 1290, then it settles. The next trace starts 2400 ticks after the last one did. In quarantine, the boot runs to tick 120, and each chip takes 1500 ticks from there: it arrives over 90, the six passes take 100 each until 690, the dialog opens by 710, OK presses at 1050, the dialog closes by 1076, and the chip leaves from 1420. `examples/skull.mp4` is the reference the skull was drawn from.
 
 To rebuild the hero image:
 
@@ -187,7 +197,7 @@ python3 tools/readme_svg.py /tmp/fluff-hero assets/readme/hero.svg
 
 | Variable | Does |
 |---|---|
-| `FLUFF_CORPORATE=1` | Same as `--corporate` on every run: only the office-friendly scenes |
+| `FLUFF_ALL=1` | Same as `--all` on every run: the skull joins the shuffle |
 | `FLUFF_LEGACY_KEYS=1` | Skips the kitty keyboard protocol. Unset, fluff uses it when the terminal supports it |
 | `FLUFF_NO_UPDATE_CHECK=1` | Skips the check for a newer version on GitHub |
 

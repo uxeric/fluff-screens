@@ -2,6 +2,7 @@ mod fleet;
 mod kit;
 mod market;
 mod pipeline;
+mod quarantine;
 mod skull;
 
 use ratatui::buffer::Buffer;
@@ -14,14 +15,16 @@ pub enum Screen {
     Fleet,
     Market,
     Pipeline,
+    Quarantine,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 4] = [
+    pub const ALL: [Screen; 5] = [
         Screen::Skull,
         Screen::Fleet,
         Screen::Market,
         Screen::Pipeline,
+        Screen::Quarantine,
     ];
 
     pub fn parse(name: &str) -> Option<Self> {
@@ -30,6 +33,7 @@ impl Screen {
             "fleet" => Some(Self::Fleet),
             "market" => Some(Self::Market),
             "pipeline" => Some(Self::Pipeline),
+            "quarantine" => Some(Self::Quarantine),
             _ => None,
         }
     }
@@ -41,21 +45,23 @@ impl Screen {
             Self::Fleet => "fleet",
             Self::Market => "market",
             Self::Pipeline => "pipeline",
+            Self::Quarantine => "quarantine",
         }
     }
 
-    /// Fit for an office: everything but the skull and anything as dark.
+    /// Fit for an office: everything but the skull and anything as dark. These
+    /// are the ones the shuffle plays unless it's asked for all of them.
     #[must_use]
     pub fn corporate(self) -> bool {
         !matches!(self, Self::Skull)
     }
 
-    /// The scenes in play: all of them, or only the corporate ones.
+    /// The scenes in play: the corporate ones, or with `all` every one.
     #[must_use]
-    pub fn lineup(corporate: bool) -> Vec<Self> {
+    pub fn lineup(all: bool) -> Vec<Self> {
         Self::ALL
             .into_iter()
-            .filter(|screen| !corporate || screen.corporate())
+            .filter(|screen| all || screen.corporate())
             .collect()
     }
 
@@ -66,6 +72,7 @@ impl Screen {
             Self::Fleet => fleet::paint(buf, area, age),
             Self::Market => market::paint(buf, area, age),
             Self::Pipeline => pipeline::paint(buf, area, age),
+            Self::Quarantine => quarantine::paint(buf, area, age),
         }
     }
 }
