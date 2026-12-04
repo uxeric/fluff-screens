@@ -1,5 +1,6 @@
 mod fleet;
 mod kit;
+mod ledger;
 mod market;
 mod netboot;
 mod pipeline;
@@ -18,16 +19,18 @@ pub enum Screen {
     Pipeline,
     Quarantine,
     Netboot,
+    Ledger,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 6] = [
+    pub const ALL: [Screen; 7] = [
         Screen::Skull,
         Screen::Fleet,
         Screen::Market,
         Screen::Pipeline,
         Screen::Quarantine,
         Screen::Netboot,
+        Screen::Ledger,
     ];
 
     pub fn parse(name: &str) -> Option<Self> {
@@ -38,6 +41,7 @@ impl Screen {
             "pipeline" => Some(Self::Pipeline),
             "quarantine" => Some(Self::Quarantine),
             "netboot" => Some(Self::Netboot),
+            "ledger" => Some(Self::Ledger),
             _ => None,
         }
     }
@@ -51,6 +55,7 @@ impl Screen {
             Self::Pipeline => "pipeline",
             Self::Quarantine => "quarantine",
             Self::Netboot => "netboot",
+            Self::Ledger => "ledger",
         }
     }
 
@@ -79,6 +84,7 @@ impl Screen {
             Self::Pipeline => pipeline::paint(buf, area, age),
             Self::Quarantine => quarantine::paint(buf, area, age),
             Self::Netboot => netboot::paint(buf, area, age),
+            Self::Ledger => ledger::paint(buf, area, age),
         }
     }
 }

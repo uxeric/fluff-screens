@@ -681,6 +681,56 @@ mod tests {
     }
 
     #[test]
+    fn the_ledger_copies_flags_a_bad_copy_then_seals_the_page() {
+        // The tablet wakes by 120; each page takes 1800 ticks from there.
+        let mut app = App::new(Screen::Ledger);
+        let mut seen: Vec<(u64, String)> = Vec::new();
+        for age in 0..=120 + 1800 + 20 {
+            if age % 10 == 0 {
+                seen.push((age, screen_text(&draw(&app, 160, 50))));
+            }
+            app.advance();
+        }
+        let first = |needle: &str| {
+            seen.iter()
+                .find(|(_, text)| text.contains(needle))
+                .map(|(age, _)| *age)
+                .unwrap_or_else(|| panic!("never showed {needle}"))
+        };
+        let flagged = first("≠");
+        let sealed = first("PAGE 07 SEALED");
+        assert!(flagged < sealed, "{flagged} {sealed}");
+        let at_seal = &seen
+            .iter()
+            .find(|(age, _)| *age == sealed + 20)
+            .expect("seen")
+            .1;
+        assert!(
+            at_seal.contains("S E A L E D"),
+            "the tile turns over: {at_seal}"
+        );
+        assert!(
+            !at_seal.contains("≠"),
+            "the bad copy was sent again: {at_seal}"
+        );
+        // A copy in the ledger carries the clock its reading went in at.
+        let mid = &seen
+            .iter()
+            .find(|(age, _)| *age == 120 + 600)
+            .expect("seen")
+            .1;
+        let copies = mid
+            .lines()
+            .filter(|line| line.matches(':').count() >= 2)
+            .count();
+        assert!(copies > 5, "copies sit beside the log: {mid}");
+        // The next page starts clean.
+        let (_, last) = seen.last().expect("frames");
+        assert!(!last.contains("SEALED"), "{last}");
+        assert!(last.contains("L E D G E R"), "{last}");
+    }
+
+    #[test]
     fn every_scene_draws_at_any_size() {
         let ages = [0, 5, 40, 160, 600, 1000, 1290, 3170];
         for screen in Screen::ALL {
