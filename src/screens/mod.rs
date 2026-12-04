@@ -9,6 +9,7 @@ mod pipeline;
 mod quarantine;
 mod skull;
 mod stages;
+mod store;
 mod vault;
 
 use ratatui::buffer::Buffer;
@@ -28,10 +29,11 @@ pub enum Screen {
     Hydraulics,
     Vault,
     Kiosk,
+    Store,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 11] = [
+    pub const ALL: [Screen; 12] = [
         Screen::Skull,
         Screen::Fleet,
         Screen::Market,
@@ -43,6 +45,7 @@ impl Screen {
         Screen::Hydraulics,
         Screen::Vault,
         Screen::Kiosk,
+        Screen::Store,
     ];
 
     pub fn parse(name: &str) -> Option<Self> {
@@ -58,6 +61,7 @@ impl Screen {
             "hydraulics" => Some(Self::Hydraulics),
             "vault" => Some(Self::Vault),
             "kiosk" => Some(Self::Kiosk),
+            "store" => Some(Self::Store),
             _ => None,
         }
     }
@@ -76,6 +80,7 @@ impl Screen {
             Self::Hydraulics => "hydraulics",
             Self::Vault => "vault",
             Self::Kiosk => "kiosk",
+            Self::Store => "store",
         }
     }
 
@@ -109,6 +114,7 @@ impl Screen {
             Self::Hydraulics => hydraulics::paint(buf, area, age),
             Self::Vault => vault::paint(buf, area, age),
             Self::Kiosk => kiosk::paint(buf, area, age),
+            Self::Store => store::paint(buf, area, age),
         }
     }
 }

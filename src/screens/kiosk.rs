@@ -18,7 +18,7 @@ use chrono::{Datelike, Local, Timelike};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
-use super::kit::{Bx, Canvas, Rgb, hash, hash01, mix, ramp, typed};
+use super::kit::{Bx, Canvas, Dots, Rgb, hash, hash01, mix, pixels, ramp, typed};
 
 /// The bar, the button, the tile.
 const GLOW: Rgb = (225, 252, 255);
@@ -82,7 +82,7 @@ pub(crate) fn paint(buf: &mut Buffer, area: Rect, age: u64) {
     };
     let mut dots = Dots::new(c.w, c.h);
     block(&mut dots, &layout, t, n, age, morph);
-    dots.flush(&mut c);
+    dots.flush(&mut c, [SLATE, TEAL, CYAN, GLOW]);
     if morph >= 1.0 {
         field(&mut c, &layout, t, n);
     }
@@ -192,68 +192,6 @@ impl Layout {
             },
             clock: (h >= 12).then_some(1),
             footer,
-        }
-    }
-}
-
-// ---------------------------------------------------------------- dots
-
-/// A braille layer over the whole screen, with a brightness per cell.
-struct Dots {
-    w: i32,
-    h: i32,
-    bits: Vec<u8>,
-    level: Vec<u8>,
-}
-
-impl Dots {
-    fn new(w: i32, h: i32) -> Self {
-        let size = (w.max(0) * h.max(0)) as usize;
-        Self {
-            w,
-            h,
-            bits: vec![0; size],
-            level: vec![0; size],
-        }
-    }
-
-    /// Lights the dot at (`x`, `y`) in dots: 2 across and 4 down a cell.
-    fn set(&mut self, x: i32, y: i32, level: u8) {
-        let (cx, cy) = (x.div_euclid(2), y.div_euclid(4));
-        if cx < 0 || cy < 0 || cx >= self.w || cy >= self.h {
-            return;
-        }
-        let (dx, dy) = (x.rem_euclid(2), y.rem_euclid(4));
-        let bit = match (dx, dy) {
-            (0, 3) => 0x40,
-            (1, 3) => 0x80,
-            (0, dy) => 1 << dy,
-            (_, dy) => 8 << dy,
-        };
-        let i = (cy * self.w + cx) as usize;
-        self.bits[i] |= bit;
-        self.level[i] = self.level[i].max(level);
-    }
-
-    fn flush(&self, c: &mut Canvas) {
-        for y in 0..self.h {
-            for x in 0..self.w {
-                let i = (y * self.w + x) as usize;
-                if self.bits[i] == 0 {
-                    continue;
-                }
-                let ch = char::from_u32(0x2800 + u32::from(self.bits[i])).unwrap_or(' ');
-                let fg = match self.level[i] {
-                    0 => SLATE,
-                    1 => TEAL,
-                    2 => CYAN,
-                    _ => GLOW,
-                };
-                c.put(x, y, ch, fg);
-                if self.level[i] >= 3 {
-                    c.bold(x, y);
-                }
-            }
         }
     }
 }
@@ -440,22 +378,6 @@ fn diamond(x: i32, y: i32) -> bool {
 fn tiny(x: i32, y: i32) -> bool {
     let d = (x - 3).abs() + (y - 3).abs();
     (0..7).contains(&x) && (d == 3 || (d <= 1 && x <= 3))
-}
-
-/// Pixels in half blocks: `w` by `h` pixels from (`x`, `y`) in cells.
-fn pixels(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, on: impl Fn(i32, i32) -> bool, fg: Rgb) {
-    for row in 0..(h + 1) / 2 {
-        for col in 0..w {
-            let (top, bottom) = (on(col, row * 2), row * 2 + 1 < h && on(col, row * 2 + 1));
-            let ch = match (top, bottom) {
-                (true, true) => '█',
-                (true, false) => '▀',
-                (false, true) => '▄',
-                (false, false) => continue,
-            };
-            c.put(x + col, y + row, ch, fg);
-        }
-    }
 }
 
 fn mark(c: &mut Canvas, layout: &Layout, age: u64, morph: f32) {

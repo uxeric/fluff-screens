@@ -308,3 +308,83 @@ pub(crate) fn glyph(ch: char) -> Option<[u8; 7]> {
         _ => return None,
     })
 }
+
+/// A braille layer over the whole screen, with a brightness per cell.
+pub(crate) struct Dots {
+    w: i32,
+    h: i32,
+    bits: Vec<u8>,
+    level: Vec<u8>,
+}
+
+impl Dots {
+    pub(crate) fn new(w: i32, h: i32) -> Self {
+        let size = (w.max(0) * h.max(0)) as usize;
+        Self {
+            w,
+            h,
+            bits: vec![0; size],
+            level: vec![0; size],
+        }
+    }
+
+    /// Lights the dot at (`x`, `y`) in dots: 2 across and 4 down a cell.
+    pub(crate) fn set(&mut self, x: i32, y: i32, level: u8) {
+        let (cx, cy) = (x.div_euclid(2), y.div_euclid(4));
+        if cx < 0 || cy < 0 || cx >= self.w || cy >= self.h {
+            return;
+        }
+        let (dx, dy) = (x.rem_euclid(2), y.rem_euclid(4));
+        let bit = match (dx, dy) {
+            (0, 3) => 0x40,
+            (1, 3) => 0x80,
+            (0, dy) => 1 << dy,
+            (_, dy) => 8 << dy,
+        };
+        let i = (cy * self.w + cx) as usize;
+        self.bits[i] |= bit;
+        self.level[i] = self.level[i].max(level);
+    }
+
+    /// Draws the lit cells, each in `palette[level]`; the brightest bold.
+    pub(crate) fn flush(&self, c: &mut Canvas, palette: [Rgb; 4]) {
+        for y in 0..self.h {
+            for x in 0..self.w {
+                let i = (y * self.w + x) as usize;
+                if self.bits[i] == 0 {
+                    continue;
+                }
+                let ch = char::from_u32(0x2800 + u32::from(self.bits[i])).unwrap_or(' ');
+                let fg = palette[usize::from(self.level[i].min(3))];
+                c.put(x, y, ch, fg);
+                if self.level[i] >= 3 {
+                    c.bold(x, y);
+                }
+            }
+        }
+    }
+}
+
+/// Pixels in half blocks: `w` by `h` pixels from (`x`, `y`) in cells.
+pub(crate) fn pixels(
+    c: &mut Canvas,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    on: impl Fn(i32, i32) -> bool,
+    fg: Rgb,
+) {
+    for row in 0..(h + 1) / 2 {
+        for col in 0..w {
+            let (top, bottom) = (on(col, row * 2), row * 2 + 1 < h && on(col, row * 2 + 1));
+            let ch = match (top, bottom) {
+                (true, true) => '█',
+                (true, false) => '▀',
+                (false, true) => '▄',
+                (false, false) => continue,
+            };
+            c.put(x + col, y + row, ch, fg);
+        }
+    }
+}

@@ -828,6 +828,34 @@ mod tests {
     }
 
     #[test]
+    fn the_store_picks_a_category_confirms_the_account_and_opens_it() {
+        // Each customer takes 1800 ticks, from launch.
+        let at = |t: u64| screen_text(&draw(&aged(Screen::Store, t), 160, 50));
+        let browsing = at(300);
+        for text in [
+            "STORE ACCESS SCREEN",
+            "INTERFACE LOADED",
+            "DRUGSTORE",
+            "MEDICINE",
+        ] {
+            assert!(browsing.contains(text), "{text}: {browsing}");
+        }
+        assert!(browsing.contains("ENTER"), "a tile is selected: {browsing}");
+        assert!(!browsing.contains("CONFIRM YOUR ACCOUNT"), "{browsing}");
+        let asking = at(700);
+        assert!(asking.contains("CONFIRM YOUR ACCOUNT"), "{asking}");
+        assert!(asking.contains("RETINA SCAN"), "{asking}");
+        assert!(asking.contains("AWAITING CONFIRMATION"), "{asking}");
+        // The first customer confirms by retina, the next by DNA.
+        assert!(at(1000).contains("SCANNING RETINA"));
+        assert!(at(1800 + 1000).contains("SEQUENCING DNA"));
+        let opened = at(1500);
+        assert!(opened.contains("ACCESS GRANTED: "), "{opened}");
+        assert!(opened.contains("OPEN"), "{opened}");
+        assert!(!opened.contains("CONFIRM YOUR ACCOUNT"), "{opened}");
+    }
+
+    #[test]
     fn every_scene_draws_at_any_size() {
         let ages = [0, 5, 40, 160, 600, 1000, 1290, 3170];
         for screen in Screen::ALL {
