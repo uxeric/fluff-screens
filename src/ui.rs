@@ -806,6 +806,28 @@ mod tests {
     }
 
     #[test]
+    fn the_kiosk_loads_turns_into_sign_in_and_signs_in() {
+        // Each visitor takes 1800 ticks, from launch.
+        let at = |t: u64| screen_text(&draw(&aged(Screen::Kiosk, t), 160, 50));
+        let loading = at(300);
+        assert!(loading.contains("LOADING CONTENT"), "{loading}");
+        assert!(loading.contains("VKLINE 63A9-QQRN-7HTX-B4M2"), "{loading}");
+        assert!(!loading.contains("ENTER"), "{loading}");
+        assert!(at(620).contains("CONTENT LOADED"));
+        let sign_in = at(1000);
+        assert!(sign_in.contains("TAVIN_7731508"), "{sign_in}");
+        assert!(sign_in.contains("ENTER"), "{sign_in}");
+        assert!(sign_in.contains("SYSTEM REV"), "{sign_in}");
+        assert!(sign_in.contains('●'), "{sign_in}");
+        assert!(!sign_in.contains("LOADING"), "{sign_in}");
+        assert!(at(1350).contains("SIGNING IN"));
+        assert!(at(1600).contains("SIGNED IN"));
+        // The next visitor.
+        assert!(at(1800 + 300).contains("LOADING CONTENT"));
+        assert!(at(1800 + 1000).contains("ODELL_2045519"));
+    }
+
+    #[test]
     fn every_scene_draws_at_any_size() {
         let ages = [0, 5, 40, 160, 600, 1000, 1290, 3170];
         for screen in Screen::ALL {

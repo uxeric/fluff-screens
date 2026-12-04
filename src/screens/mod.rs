@@ -1,5 +1,6 @@
 mod fleet;
 mod hydraulics;
+mod kiosk;
 mod kit;
 mod ledger;
 mod market;
@@ -26,10 +27,11 @@ pub enum Screen {
     Stages,
     Hydraulics,
     Vault,
+    Kiosk,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 10] = [
+    pub const ALL: [Screen; 11] = [
         Screen::Skull,
         Screen::Fleet,
         Screen::Market,
@@ -40,6 +42,7 @@ impl Screen {
         Screen::Stages,
         Screen::Hydraulics,
         Screen::Vault,
+        Screen::Kiosk,
     ];
 
     pub fn parse(name: &str) -> Option<Self> {
@@ -54,6 +57,7 @@ impl Screen {
             "stages" => Some(Self::Stages),
             "hydraulics" => Some(Self::Hydraulics),
             "vault" => Some(Self::Vault),
+            "kiosk" => Some(Self::Kiosk),
             _ => None,
         }
     }
@@ -71,6 +75,7 @@ impl Screen {
             Self::Stages => "stages",
             Self::Hydraulics => "hydraulics",
             Self::Vault => "vault",
+            Self::Kiosk => "kiosk",
         }
     }
 
@@ -103,6 +108,7 @@ impl Screen {
             Self::Stages => stages::paint(buf, area, age),
             Self::Hydraulics => hydraulics::paint(buf, area, age),
             Self::Vault => vault::paint(buf, area, age),
+            Self::Kiosk => kiosk::paint(buf, area, age),
         }
     }
 }
