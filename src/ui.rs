@@ -778,6 +778,34 @@ mod tests {
     }
 
     #[test]
+    fn the_vault_finds_the_key_presses_f5_then_moves_on() {
+        // Each directory takes 1500 ticks, from launch.
+        let at = |t: u64| screen_text(&draw(&aged(Screen::Vault, t), 160, 50));
+        let slot = |text: &str| -> String {
+            let rest = text.split("SEEK ▕").nth(1).expect("the slot shows");
+            rest.chars().take(11).collect()
+        };
+        let searching = at(300);
+        assert!(searching.contains("/KDX/40517"), "{searching}");
+        let partial = slot(&searching);
+        assert!(partial.contains('·'), "still missing characters: {partial}");
+        let key = slot(&at(900));
+        assert!(!key.contains('·'), "the key is whole: {key}");
+        assert!(
+            key.starts_with(partial.trim_end_matches('·')),
+            "{partial} → {key}"
+        );
+        // The whole key shows on the wall too, once.
+        assert_eq!(at(900).matches(key.as_str()).count(), 2, "{key}");
+        // The wall moves while the search runs, and stops once it's found.
+        assert_ne!(at(200), at(260));
+        assert_eq!(at(1000), at(1100));
+        let next = at(1450);
+        assert!(next.contains("/KDX/40518"), "{next}");
+        assert_ne!(slot(&next), key);
+    }
+
+    #[test]
     fn every_scene_draws_at_any_size() {
         let ages = [0, 5, 40, 160, 600, 1000, 1290, 3170];
         for screen in Screen::ALL {

@@ -152,7 +152,7 @@ add_to_omarchy() {
         local entry
         entry="$(launcher_entry "$LAUNCHER_NAME")"
         sed -i "s/^Comment=.*/Comment=Full-screen terminal scenes, shuffled/" "$entry"
-        grep -q '^Keywords=' "$entry" || printf 'Keywords=fluff;screensaver;skull;fleet;market;pipeline;quarantine;netboot;ledger;stages;hydraulics;terminal;scene;\n' >> "$entry"
+        grep -q '^Keywords=' "$entry" || printf 'Keywords=fluff;screensaver;skull;fleet;market;pipeline;quarantine;netboot;ledger;stages;hydraulics;vault;terminal;scene;\n' >> "$entry"
         ok "added fluff to the Omarchy app launcher (Super+Space, then type fluff)"
     else
         warn "could not add the app launcher entry; fluff itself is installed"
