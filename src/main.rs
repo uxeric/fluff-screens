@@ -24,7 +24,9 @@ use fluff_screens::update;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match cli::parse(&args) {
+    let corporate =
+        std::env::var_os("FLUFF_CORPORATE").is_some_and(|value| !value.is_empty() && value != "0");
+    match cli::parse(&args, corporate) {
         Ok(Command::Help) => {
             println!("{}", cli::HELP);
             ExitCode::SUCCESS
@@ -45,19 +47,22 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         },
-        Ok(Command::List) => {
-            print!("{}", cli::list());
+        Ok(Command::List { corporate }) => {
+            print!("{}", cli::list(corporate));
             ExitCode::SUCCESS
         }
-        Ok(command @ (Command::Shuffle | Command::Launch(_))) => {
+        Ok(Command::Play { scene, corporate }) => {
             if !stdout().is_terminal() {
                 eprintln!("fluff: not a terminal");
                 return ExitCode::from(1);
             }
-            let mut app = match command {
-                Command::Launch(screen) => App::new(screen),
-                _ => App::shuffled(seed()),
+            let mut app = match scene {
+                Some(screen) => App::new(screen),
+                None => App::shuffled(seed()),
             };
+            if corporate {
+                app = app.corporate_only();
+            }
             match launch(&mut app) {
                 Ok(()) if app.wants_update() => {
                     // Only returns if the install or the restart failed.

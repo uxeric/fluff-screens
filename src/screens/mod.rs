@@ -44,29 +44,19 @@ impl Screen {
         }
     }
 
+    /// Fit for an office: everything but the skull and anything as dark.
     #[must_use]
-    pub fn next(self) -> Self {
-        Self::ALL[(self.index() + 1) % Self::ALL.len()]
+    pub fn corporate(self) -> bool {
+        !matches!(self, Self::Skull)
     }
 
+    /// The scenes in play: all of them, or only the corporate ones.
     #[must_use]
-    pub fn prev(self) -> Self {
-        let index = self.index();
-        let previous = if index == 0 {
-            Self::ALL.len() - 1
-        } else {
-            index - 1
-        };
-        Self::ALL[previous]
-    }
-
-    fn index(self) -> usize {
-        match self {
-            Self::Skull => 0,
-            Self::Fleet => 1,
-            Self::Market => 2,
-            Self::Pipeline => 3,
-        }
+    pub fn lineup(corporate: bool) -> Vec<Self> {
+        Self::ALL
+            .into_iter()
+            .filter(|screen| !corporate || screen.corporate())
+            .collect()
     }
 
     /// `tick` counts from launch; `age` from when this scene came up.

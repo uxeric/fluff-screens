@@ -15,6 +15,8 @@ pub struct App {
     playing: bool,
     hint: bool,
     shuffle: Option<Shuffle>,
+    /// The scenes the shuffle and the arrow keys move through, in order.
+    lineup: Vec<Screen>,
     /// `(installed, available)` while the update prompt is up.
     update: Option<(String, String)>,
     /// Set when the viewer accepts the update; the loop ends so it can run.
@@ -37,15 +39,17 @@ impl Shuffle {
         self.state.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 
-    /// A scene other than `current`, when there is another.
-    fn pick(&mut self, current: Option<Screen>) -> Screen {
-        let others: Vec<Screen> = Screen::ALL
+    /// A scene from `lineup` other than `current`, when there is another.
+    fn pick(&mut self, lineup: &[Screen], current: Option<Screen>) -> Screen {
+        let others: Vec<Screen> = lineup
             .iter()
             .copied()
             .filter(|screen| Some(*screen) != current)
             .collect();
         if others.is_empty() {
-            return current.unwrap_or(Screen::ALL[0]);
+            return current
+                .or(lineup.first().copied())
+                .unwrap_or(Screen::ALL[0]);
         }
         let index = usize::try_from(self.next() % others.len() as u64).unwrap_or(0);
         others[index]
@@ -63,6 +67,7 @@ impl App {
             playing: true,
             hint: true,
             shuffle: None,
+            lineup: Screen::lineup(false),
             update: None,
             restart_for_update: false,
         }
@@ -76,11 +81,32 @@ impl App {
             state: seed | 1,
             since: 0,
         };
-        let screen = shuffle.pick(None);
+        let screen = shuffle.pick(&Screen::ALL, None);
         Self {
             shuffle: Some(shuffle),
             ..Self::new(screen)
         }
+    }
+
+    /// Only the corporate scenes from here on. A darker scene already up gives
+    /// way to one of them.
+    #[must_use]
+    pub fn corporate_only(mut self) -> Self {
+        self.lineup = Screen::lineup(true);
+        if !self.screen.corporate() {
+            self.screen = match &mut self.shuffle {
+                Some(shuffle) => shuffle.pick(&self.lineup, None),
+                None => self.lineup[0],
+            };
+            self.age = 0;
+        }
+        self
+    }
+
+    /// The scenes this session moves through.
+    #[must_use]
+    pub fn lineup(&self) -> &[Screen] {
+        &self.lineup
     }
 
     #[must_use]
@@ -144,7 +170,7 @@ impl App {
             && tick.wrapping_sub(shuffle.since) >= SHUFFLE_SECONDS * TICKS_PER_SECOND
         {
             shuffle.since = tick;
-            let next = shuffle.pick(Some(self.screen));
+            let next = shuffle.pick(&self.lineup, Some(self.screen));
             if next != self.screen {
                 self.screen = next;
                 self.age = 0;
@@ -172,13 +198,11 @@ impl App {
                 true
             }
             Action::Next => {
-                self.screen = self.screen.next();
-                self.restart_shuffle();
+                self.step(1);
                 true
             }
             Action::Prev => {
-                self.screen = self.screen.prev();
-                self.restart_shuffle();
+                self.step(-1);
                 true
             }
             Action::ToggleHint => {
@@ -186,6 +210,21 @@ impl App {
                 true
             }
         }
+    }
+
+    /// The scene `by` places along the lineup, wrapping at the ends.
+    fn step(&mut self, by: isize) {
+        let len = self.lineup.len() as isize;
+        if len == 0 {
+            return;
+        }
+        let at = self
+            .lineup
+            .iter()
+            .position(|screen| *screen == self.screen)
+            .map_or(0, |at| (at as isize + by).rem_euclid(len));
+        self.screen = self.lineup[at as usize];
+        self.restart_shuffle();
     }
 
     /// A scene picked by hand starts from its entrance and gets its full turn
@@ -307,6 +346,37 @@ mod tests {
             "enter ends the loop to install"
         );
         assert!(app.wants_update());
+    }
+
+    #[test]
+    fn corporate_only_keeps_the_skull_out_of_the_shuffle_and_the_arrows() {
+        let turn = SHUFFLE_SECONDS * TICKS_PER_SECOND;
+        for seed in 0..8 {
+            let mut app = App::shuffled(seed).corporate_only();
+            let mut seen = vec![app.screen()];
+            for _ in 0..turn * 6 {
+                app.advance();
+                seen.push(app.screen());
+            }
+            for _ in 0..Screen::ALL.len() * 2 {
+                assert!(app.apply(Action::Next));
+                seen.push(app.screen());
+                assert!(app.apply(Action::Prev));
+                assert!(app.apply(Action::Prev));
+                seen.push(app.screen());
+            }
+            assert!(seen.iter().all(|screen| screen.corporate()), "{seen:?}");
+        }
+        let mut held = App::new(Screen::Skull).corporate_only();
+        assert!(held.screen().corporate(), "the skull gave way");
+        assert!(held.apply(Action::Next));
+        assert!(held.screen().corporate());
+        assert!(
+            !App::new(Screen::Skull)
+                .lineup()
+                .iter()
+                .all(|s| s.corporate())
+        );
     }
 
     #[test]

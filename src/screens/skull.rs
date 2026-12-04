@@ -1,8 +1,8 @@
 //! A red scanline hologram of a skull, drawn with half-block pixels.
 //!
 //! Skull space is centred on the face: +x is right, +y is down, the crown sits at
-//! -1 and the longest drip ends just above +1. The skull fills nearly the whole
-//! height and stretches sideways toward the edges, and every other pixel row of
+//! -1 and the chin at about +0.72. The skull fills nearly the whole height, crown
+//! to chin, and stretches sideways toward the edges, and every other pixel row of
 //! the art is a scanline.
 //!
 //! Glitch beams flash in bursts, vertical and full height, like the ones in
@@ -18,6 +18,9 @@ use ratatui::style::Color;
 /// The art's extent across: the left temple to the curl on the right cheek.
 const LEFT: f32 = -0.72;
 const RIGHT: f32 = 0.68;
+/// The art's extent down: the crown to the chin.
+const TOP: f32 = -1.0;
+const BOTTOM: f32 = 0.74;
 /// Share of the screen the skull may take: nearly all the height, a little less
 /// of the width so the cheeks don't graze the frame.
 const FILL_HIGH: f32 = 0.985;
@@ -63,8 +66,8 @@ const EYES: [Eye; 3] = [
     },
 ];
 
-/// Straight filaments under the eyes. The right socket's centre drip runs off the
-/// bottom of the skull, as in the reference; the forehead's are mid-length.
+/// Straight filaments under the eyes, stopping short of the chin; the
+/// forehead's are mid-length.
 const DRIPS: [Drip; 8] = [
     Drip {
         x: -0.075,
@@ -105,7 +108,7 @@ const DRIPS: [Drip; 8] = [
     Drip {
         x: 0.31,
         y0: -0.11,
-        y1: 0.97,
+        y1: 0.46,
         phase: 0.0,
     },
     Drip {
@@ -209,7 +212,7 @@ impl Fit {
     fn new(area: Rect) -> Option<Self> {
         let wide = f32::from(area.width);
         let high = f32::from(area.height) * 2.0;
-        let tall = high * FILL_HIGH / 2.0;
+        let tall = high * FILL_HIGH / (BOTTOM - TOP);
         let broad = wide * FILL_WIDE / (RIGHT - LEFT);
         // Fill the height and stretch sideways as far as reads as a face. On a
         // narrow terminal the width decides, and the height may stretch a little.
@@ -222,7 +225,7 @@ impl Fit {
             cx: wide / 2.0,
             cy: high / 2.0,
             mid_x: (LEFT + RIGHT) / 2.0,
-            mid_y: 0.0,
+            mid_y: (TOP + BOTTOM) / 2.0,
             tx: 1.0 / across,
             ty: 1.0 / down,
         })
@@ -925,10 +928,12 @@ impl Laugh {
         // Each "ha" opens quickly and snaps shut.
         let phase = (l % HA_TICKS) as f32 / HA_TICKS as f32;
         let open = (phase * std::f32::consts::PI).sin().powf(1.2);
+        let drop = amount * JAW_DROP * (0.25 + 0.75 * open);
         Self {
             amount,
-            drop: amount * JAW_DROP * (0.25 + 0.75 * open),
-            lift: amount * (0.012 + 0.02 * open),
+            drop,
+            // The head tips back as the jaw drops, so the chin stays on screen.
+            lift: amount * (0.012 + 0.02 * open) + drop * 0.5,
         }
     }
 }

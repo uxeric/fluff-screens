@@ -52,11 +52,14 @@ curl -fsSL https://raw.githubusercontent.com/uxeric/fluff-screens/HEAD/install.s
 ```sh
 fluff              # every scene in random order, a new one every 45 seconds
 fluff fleet        # one scene, and it stays
+fluff --corporate  # only the office-friendly scenes: no skull
 fluff --list       # the scene names
 fluff --help       # all of the above, plus the keys
 fluff --version    # what you have installed
 fluff --update     # download and install the latest version
 ```
+
+`--corporate` also works with a scene name and with `--list`, and the arrow keys stay among the corporate scenes. Set `FLUFF_CORPORATE=1` to have it every time.
 
 A scene you pick with the arrow keys gets its full 45 seconds before the shuffle moves on. Pause, and the shuffle waits with you.
 
@@ -123,11 +126,11 @@ About 15 seconds in, and every 40 seconds after, a contamination trace. A reticl
 
 > [!NOTE]
 > **How do I add a scene?**<br>
-> A scene is one module in `src/screens/` and one line in `Screen::ALL`, and the shuffle picks it up from there. Each scene gets two clocks: ticks since launch, and ticks since it came up, for entrances.
+> A scene is one module in `src/screens/` and one line in `Screen::ALL`, and the shuffle picks it up from there. If it's dark enough to keep out of an office, say so in `Screen::corporate`. Each scene gets two clocks: ticks since launch, and ticks since it came up, for entrances.
 
 > [!WARNING]
 > **The skull got me.**<br>
-> That's the jump scare. It comes every 30 to 90 seconds, never in the first 25. There's no switch to turn it off yet.
+> That's the jump scare. It comes every 30 to 90 seconds, never in the first 25. To leave the skull out, run `fluff --corporate`, or set `FLUFF_CORPORATE=1`.
 
 > [!CAUTION]
 > **Is it safe to leave running?**<br>
@@ -184,6 +187,7 @@ python3 tools/readme_svg.py /tmp/fluff-hero assets/readme/hero.svg
 
 | Variable | Does |
 |---|---|
+| `FLUFF_CORPORATE=1` | Same as `--corporate` on every run: only the office-friendly scenes |
 | `FLUFF_LEGACY_KEYS=1` | Skips the kitty keyboard protocol. Unset, fluff uses it when the terminal supports it |
 | `FLUFF_NO_UPDATE_CHECK=1` | Skips the check for a newer version on GitHub |
 

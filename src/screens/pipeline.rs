@@ -90,7 +90,13 @@ pub(crate) fn paint(buf: &mut Buffer, area: Rect, age: u64) {
         .and_then(|plan| plant(&mut c, plan, layout.intakes, &trace, age));
     footer(&mut c, &layout, age);
     ghost(&mut c, &trace, age);
-    beams(&mut c, layout.beam_centre(), &trace, age);
+    beams(
+        &mut c,
+        layout.beam_centre(),
+        layout.clear_of_header(),
+        &trace,
+        age,
+    );
     if let Some(track) = &track {
         reticle(&mut c, &trace, track);
     }
@@ -233,6 +239,27 @@ impl Layout {
     }
 }
 
+impl Layout {
+    /// The first column right of the header text and its ghost, which sits up
+    /// to three columns over.
+    fn clear_of_header(&self) -> Option<i32> {
+        if self.w < 40 || self.h < 6 {
+            return None;
+        }
+        let longest = if self.h >= 20 {
+            AUTHORIZED.len()
+        } else {
+            NOMINAL.len()
+        };
+        Some(5 + longest as i32 + 4)
+    }
+}
+
+/// The header's two lines.
+const NOMINAL: &str = "CERTIFIED AND SAFE STATUS: NOMINAL";
+const REVIEW: &str = "CERTIFIED AND SAFE STATUS: REVIEW";
+const AUTHORIZED: &str = "AUTHORIZED PERSONNEL ONLY. ACCESS IS LOGGED";
+
 /// Where the filter chips start on the intake lines.
 fn filter_x(collector: i32) -> i32 {
     (collector * 22 / 100).max(2)
@@ -255,21 +282,12 @@ fn header(c: &mut Canvas, layout: &Layout, trace: &Trace, age: u64) {
         return;
     }
     let reveal = ramp(age, 10, 40);
-    let status = if trace.t.is_some() {
-        "CERTIFIED AND SAFE STATUS: REVIEW"
-    } else {
-        "CERTIFIED AND SAFE STATUS: NOMINAL"
-    };
+    let status = if trace.t.is_some() { REVIEW } else { NOMINAL };
     if layout.w >= 40 {
         c.put(3, 1, '■', GREEN);
         c.text(5, 1, typed(status, reveal), GREEN);
         if layout.h >= 20 {
-            c.text(
-                5,
-                2,
-                typed("AUTHORIZED PERSONNEL ONLY. ACCESS IS LOGGED", reveal),
-                MOSS,
-            );
+            c.text(5, 2, typed(AUTHORIZED, reveal), MOSS);
         }
     }
     // The plant's code block, top right: a barcode that never quite holds still.
@@ -983,7 +1001,9 @@ fn ghost(c: &mut Canvas, trace: &Trace, age: u64) {
 
 /// Three beams from the top row to the bottom row, drifting, now and then
 /// jumping; in a tear there are six, and the purge gathers them into a sweep.
-fn beams(c: &mut Canvas, centre: f32, trace: &Trace, age: u64) {
+/// `clear` is the leftmost column the first beam may take, so it keeps off the
+/// header text, when there's room for that.
+fn beams(c: &mut Canvas, centre: f32, clear: Option<i32>, trace: &Trace, age: u64) {
     let w = c.w as f32;
     let arrive = ramp(age, 0, 80);
     let mut columns: Vec<(i32, bool)> = Vec::new();
@@ -998,7 +1018,16 @@ fn beams(c: &mut Canvas, centre: f32, trace: &Trace, age: u64) {
         };
         let home = centre + offset * w + drift;
         // On the way in, the beams slide in from the right edge.
-        let x = (home + (w - home) * (1.0 - arrive) * (1.0 - arrive)).round() as i32 + jump;
+        let mut x = (home + (w - home) * (1.0 - arrive) * (1.0 - arrive)).round() as i32 + jump;
+        // The first beam stays right of the header text, unless that would put
+        // it on top of the next beam.
+        let next = centre + BEAMS[1] * w - 2.0;
+        if n == 0
+            && let Some(clear) = clear
+            && (clear as f32) < next
+        {
+            x = x.max(clear);
+        }
         columns.push((x, n != 1));
         if trace.t.is_some_and(|t| (SLAM..TEAR).contains(&t)) {
             let echo = (hash((age / 4) as i32, n as i32, 0xEC40) % 20) as i32 - 10;
