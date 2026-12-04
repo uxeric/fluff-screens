@@ -754,6 +754,30 @@ mod tests {
     }
 
     #[test]
+    fn hydraulics_takes_four_signatures_then_pumps_then_they_lapse() {
+        // The console wakes by 120; each cycle takes 1800 ticks from there.
+        let at = |t: u64| screen_text(&draw(&aged(Screen::Hydraulics, 120 + t), 160, 50));
+        let signing = at(150);
+        assert!(signing.contains("PROTOCOL 21A  2 OF 4"), "{signing}");
+        assert!(signing.contains("AWAITING"), "{signing}");
+        let open = at(700);
+        assert!(open.contains("PROTOCOL 21A  OPEN"), "{open}");
+        assert!(!open.contains("AWAITING"), "{open}");
+        // The readouts move while the pumps run.
+        let readings = |text: &str| -> Vec<String> {
+            text.split('◁')
+                .skip(1)
+                .filter_map(|rest| rest.split_whitespace().next())
+                .map(str::to_string)
+                .collect()
+        };
+        assert_ne!(readings(&at(500)), readings(&at(900)), "the levels moved");
+        let lapsed = at(1700);
+        assert!(lapsed.contains("PROTOCOL 21A  LAPSED"), "{lapsed}");
+        assert!(lapsed.contains("LAPSED"), "{lapsed}");
+    }
+
+    #[test]
     fn every_scene_draws_at_any_size() {
         let ages = [0, 5, 40, 160, 600, 1000, 1290, 3170];
         for screen in Screen::ALL {
