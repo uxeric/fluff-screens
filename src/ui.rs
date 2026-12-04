@@ -731,6 +731,29 @@ mod tests {
     }
 
     #[test]
+    fn stages_climb_to_the_summit_skipping_two_then_the_next_stage_starts() {
+        // The display wakes by 100; each stage takes 1500 ticks from there.
+        let at = |t: u64| screen_text(&draw(&aged(Screen::Stages, 100 + t), 160, 50));
+        let climbing = at(400);
+        assert!(climbing.contains("STAGE 03 IN PROGRESS"), "{climbing}");
+        assert!(climbing.contains("STAGE 02 COMPLETE"), "{climbing}");
+        // At the summit every channel but the two bypassed has its step, so
+        // its code shows twice: in the list and over its bar.
+        let summit = at(1250);
+        let stepped = (1..=10)
+            .filter(|ch: &u8| {
+                let code = format!("LV{ch:02}.{}", char::from(b'A' + ch - 1));
+                summit.matches(&code).count() == 2
+            })
+            .count();
+        assert_eq!(stepped, 8, "{summit}");
+        assert!(summit.contains("STAGE 03 COMPLETE"), "{summit}");
+        let next = at(1500 + 60);
+        assert!(next.contains("STAGE 04 IN PROGRESS"), "{next}");
+        assert!(!next.contains("STAGE 01"), "the oldest pill left: {next}");
+    }
+
+    #[test]
     fn every_scene_draws_at_any_size() {
         let ages = [0, 5, 40, 160, 600, 1000, 1290, 3170];
         for screen in Screen::ALL {

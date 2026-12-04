@@ -6,6 +6,7 @@ mod netboot;
 mod pipeline;
 mod quarantine;
 mod skull;
+mod stages;
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -20,10 +21,11 @@ pub enum Screen {
     Quarantine,
     Netboot,
     Ledger,
+    Stages,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 7] = [
+    pub const ALL: [Screen; 8] = [
         Screen::Skull,
         Screen::Fleet,
         Screen::Market,
@@ -31,6 +33,7 @@ impl Screen {
         Screen::Quarantine,
         Screen::Netboot,
         Screen::Ledger,
+        Screen::Stages,
     ];
 
     pub fn parse(name: &str) -> Option<Self> {
@@ -42,6 +45,7 @@ impl Screen {
             "quarantine" => Some(Self::Quarantine),
             "netboot" => Some(Self::Netboot),
             "ledger" => Some(Self::Ledger),
+            "stages" => Some(Self::Stages),
             _ => None,
         }
     }
@@ -56,6 +60,7 @@ impl Screen {
             Self::Quarantine => "quarantine",
             Self::Netboot => "netboot",
             Self::Ledger => "ledger",
+            Self::Stages => "stages",
         }
     }
 
@@ -85,6 +90,7 @@ impl Screen {
             Self::Quarantine => quarantine::paint(buf, area, age),
             Self::Netboot => netboot::paint(buf, area, age),
             Self::Ledger => ledger::paint(buf, area, age),
+            Self::Stages => stages::paint(buf, area, age),
         }
     }
 }
